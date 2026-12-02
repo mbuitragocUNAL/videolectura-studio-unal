@@ -47,11 +47,33 @@ const account = ref<{ nivel: string; usados: number; limite: number } | null>(nu
 const keyDraft = ref('')
 const editingKey = ref(false)
 
+/**
+ * What is wrong with the ElevenLabs key, in words a reader can act on. The
+ * account check is the cheapest call that proves the key works; its failure
+ * used to land in the generic red banner as «ElevenLabs no acepta la clave:
+ * Invalid API key», while the row above still showed the key as if it were fine.
+ */
+type KeyProblem = { tipo: 'invalida' | 'sin-permiso' | 'sin-red' | 'otro'; detalle: string }
+const keyProblem = ref<KeyProblem | null>(null)
+const justSaved = ref(false)
+
+function classify(e: any): KeyProblem {
+  const detalle = e?.data?.error ?? e?.message ?? String(e)
+  if (/no acepta la clave|invalid api key|unauthori[sz]ed|401/i.test(detalle)) return { tipo: 'invalida', detalle }
+  if (/permission|permiso/i.test(detalle)) return { tipo: 'sin-permiso', detalle }
+  if (/no pude hablar|fetch failed|network|timeout|ENOTFOUND/i.test(detalle)) return { tipo: 'sin-red', detalle }
+  return { tipo: 'otro', detalle }
+}
+
+/** ElevenLabs can be used: there is a key and nothing says it is refused. */
+const elevenOk = computed(() => !!engines.value?.elevenlabs.clave && keyProblem.value?.tipo !== 'invalida')
+
 async function loadEngines() {
   engines.value = await $fetch<Engines>('/api/voces/motores').catch((e) => { failed(e); return null })
   account.value = null
+  keyProblem.value = null
   if (engines.value?.elevenlabs.clave) {
-    account.value = await $fetch<any>('/api/voces/cuenta').catch((e) => { failed(e); return null })
+    account.value = await $fetch<any>('/api/voces/cuenta').catch((e) => { keyProblem.value = classify(e); return null })
   }
 }
 
@@ -63,6 +85,8 @@ async function saveKey(clave: string) {
     editingKey.value = false
     elevenVoices.value = null
     await loadEngines()
+    // Say at once whether the new key works, instead of at the next Diseñar.
+    justSaved.value = !!clave
   } catch (e) { failed(e) }
 }
 
@@ -73,7 +97,7 @@ const localVoices = ref<Voice[] | null>(null)
 
 async function loadVoices(motor: string) {
   try {
-    if (motor === 'elevenlabs' && engines.value?.elevenlabs.clave && !elevenVoices.value) {
+    if (motor === 'elevenlabs' && elevenOk.value && !elevenVoices.value) {
       elevenVoices.value = await $fetch<Voice[]>('/api/voces/lista?motor=elevenlabs')
     }
     if (motor === 'qwen' && !localVoices.value) {
@@ -263,13 +287,17 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
   <div class="flex flex-col gap-2">
     <!-- Engines -->
     <div class="rounded-[5px] border border-score-grid px-2.5 py-2 text-[12px] flex flex-col gap-1.5">
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
         <UIcon name="i-lucide-key-round" class="size-3.5 text-score-dim shrink-0" />
         <b>ElevenLabs</b>
         <template v-if="engines?.elevenlabs.clave && !editingKey">
-          <span class="text-score-dim">clave ····{{ engines.elevenlabs.final }}</span>
-          <span v-if="account" class="text-score-faint tabular">
-            {{ account.usados.toLocaleString('es') }} de {{ account.limite.toLocaleString('es') }} car.
+          <span class="text-score-dim whitespace-nowrap">clave ····{{ engines.elevenlabs.final }}</span>
+          <span v-if="keyProblem?.tipo === 'invalida'" class="flex items-center gap-1 whitespace-nowrap text-[var(--ui-error)] font-medium">
+            <UIcon name="i-lucide-circle-x" class="size-3.5" />no funciona
+          </span>
+          <span v-else-if="account" class="flex items-center gap-1 text-score-faint tabular">
+            <UIcon v-if="justSaved" name="i-lucide-check" class="size-3.5 text-[var(--color-voice-glaucon)]" />
+            {{ account.usados.toLocaleString('es') }} de {{ account.limite.toLocaleString('es') }} caracteres este mes
           </span>
           <div class="flex-1" />
           <UButton v-if="engines.elevenlabs.origen === 'archivo'" size="xs" variant="ghost" @click="editingKey = true">
@@ -289,9 +317,38 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
         <UButton v-if="engines?.elevenlabs.clave" size="xs" variant="ghost" color="error" @click="saveKey('')">Quitar</UButton>
         <UButton size="xs" variant="ghost" icon="i-lucide-x" @click="editingKey = false" />
       </div>
-      <div v-if="editingKey" class="text-[11px] text-score-faint">
+      <div v-if="editingKey" class="text-[12px] text-score-dim">
         Se guarda en <code>voces/claves.json</code> de este computador, fuera de git; la consola no la vuelve a mostrar.
+        La clave se crea en
+        <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener" class="underline underline-offset-2 text-highlighted">ElevenLabs › API keys</a>,
+        con permiso de texto a voz y de voces.
       </div>
+
+      <!-- The key is refused: say so where the key is, what still works, and the ways out. -->
+      <div v-if="keyProblem?.tipo === 'invalida' && !editingKey"
+           class="rounded-[5px] border border-[var(--ui-error)]/40 bg-[var(--ui-error)]/5 p-2.5 flex flex-col gap-1.5" role="alert">
+        <b class="text-[13px] text-highlighted">
+          {{ justSaved ? 'ElevenLabs tampoco acepta la clave nueva' : 'ElevenLabs no acepta esta clave' }}
+        </b>
+        <p class="text-[12px] text-score-dim leading-snug">
+          Puede que la hayan borrado o cambiado en tu cuenta, o que sea de otra cuenta. Las citas que ya tienen
+          su audio siguen sonando; lo que no se puede es diseñar ni generar voces nuevas con ElevenLabs.
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UButton size="xs" color="neutral" variant="solid" icon="i-lucide-key-round" @click="editingKey = true; justSaved = false">Cambiar la clave</UButton>
+          <UButton size="xs" variant="ghost" trailing-icon="i-lucide-external-link" to="https://elevenlabs.io/app/settings/api-keys" target="_blank">Crear una en ElevenLabs</UButton>
+        </div>
+        <p class="text-[12px] text-score-dim">O usa Qwen3-TTS en tu computador, o un audio propio para cada cita.</p>
+      </div>
+      <p v-else-if="keyProblem?.tipo === 'sin-red'" class="text-[12px] text-warning" role="status">
+        No se pudo hablar con ElevenLabs (¿hay internet?). La clave puede estar bien; vuelve a intentarlo en un momento.
+      </p>
+      <p v-else-if="keyProblem?.tipo === 'sin-permiso'" class="text-[12px] text-score-dim">
+        Esta clave no puede leer el uso de la cuenta; para generar voces basta con el permiso de texto a voz.
+      </p>
+      <p v-else-if="keyProblem?.tipo === 'otro'" class="text-[12px] text-warning">
+        No pude comprobar la clave: {{ keyProblem.detalle }}
+      </p>
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-cpu" class="size-3.5 text-score-dim shrink-0" />
         <b>Qwen3-TTS</b>
@@ -325,12 +382,13 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
         <template v-if="motorOf(name) !== 'manual'">
           <USelectMenu :model-value="config.voces[name]?.voz" :items="voiceItems(name)" value-key="value"
                        size="xs" class="flex-1 min-w-0" placeholder="elegir una voz…"
-                       :disabled="motorOf(name) === 'elevenlabs' && !engines?.elevenlabs.clave"
+                       :disabled="motorOf(name) === 'elevenlabs' && !elevenOk"
                        @update:model-value="(v: string) => setVoice(name, v)" />
           <UButton size="xs" variant="soft" icon="i-lucide-wand-sparkles" :loading="jobOf(name)"
                    :disabled="running || !config.voces[name]?.descripcion
-                     || (motorOf(name) === 'elevenlabs' && !engines?.elevenlabs.clave)"
-                   :title="config.voces[name]?.descripcion ? 'Tres voces candidatas a partir de la descripción' : 'Escribe primero cómo suena'"
+                     || (motorOf(name) === 'elevenlabs' && !elevenOk)"
+                   :title="motorOf(name) === 'elevenlabs' && !elevenOk ? 'La clave de ElevenLabs no funciona: cámbiala arriba'
+                     : config.voces[name]?.descripcion ? 'Tres voces candidatas a partir de la descripción' : 'Escribe primero cómo suena'"
                    @click="design(name)">
             Diseñar
           </UButton>
