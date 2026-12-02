@@ -824,7 +824,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 <style scoped>
 .paso {
   display: flex; align-items: center; gap: 8px;
-  font-size: 11px; text-transform:; letter-spacing: .08em;
+  font-size: 12px;
   color: var(--color-score-dim); font-weight: 600; margin-bottom: 8px;
 }
 .paso span {
