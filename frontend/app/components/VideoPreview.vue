@@ -133,7 +133,7 @@ const layout = computed(() => {
         <li v-for="e in events" :key="`${e.figura}-${e.n}`" class="flex items-start gap-2">
           <UIcon :name="e.modo === 'pie' ? 'i-lucide-image' : 'i-lucide-repeat'" class="size-4 shrink-0 mt-0.5 text-score-dim" />
           <span v-if="e.modo === 'pie'">
-            Primera mención de <b>{{ figName(e.figura) }}</b>: sale sola con su pie justo al leerlo. Lee el pie (y el texto que tenga la imagen) en esta misma toma (2.d).
+            Primera mención de <b>{{ figName(e.figura) }}</b>: sigue hasta el final de la frase que la nombra y ahí lee el pie (y el texto que tenga la imagen). El video la muestra con su pie mientras lo lees (2.d). El pie va marcado en el párrafo y en la presentación.
           </span>
           <span v-else><b>{{ figName(e.figura) }}</b> otra vez: sale 2 s sin pie y vuelve con la flecha (2.e).</span>
           <img v-if="e.modo === 'pie'" :src="`/assets/figuras/${e.figura}-pie.png`" alt="" class="w-[72px] shrink-0 rounded-[2px] bg-white border border-score-grid">

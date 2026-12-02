@@ -49,6 +49,8 @@ const rows = computed(() =>
       // Figures go right after the paragraph whose sentence names them: the
       // first mention as a take of its own, the rest as a note.
       figures: studio.figureEvents.value.filter(e => e.paragraph === p.index),
+      // The text cut where a caption is read (2.d), so it can sit right there.
+      pieces: pieces(p.index, p.text),
       // 2.f: the render keeps this figure on the right while the paragraph is
       // read. The presentation does not show it, so the list says so.
       fixed: [...new Set((studio.reading.value?.persistencias ?? [])
@@ -67,6 +69,19 @@ const rows = computed(() =>
     }
   }),
 )
+
+/** The paragraph's text in stretches, with each caption read inside it in between. */
+function pieces(index: number, text: string) {
+  const out: { text: string; caption?: { nombre: string; pie: string } }[] = []
+  let from = 0
+  for (const c of studio.inlineCaptions(index)) {
+    out.push({ text: text.slice(from, c.at) })
+    out.push({ text: '', caption: { nombre: c.nombre, pie: c.pie } })
+    from = c.at
+  }
+  out.push({ text: text.slice(from) })
+  return out
+}
 
 function figureChosen(id: string) {
   return transport.plate.value && transport.figure.value === id
@@ -173,7 +188,10 @@ watch(() => props.selected, async () => {
             :key="name"
             class="inline-block font-sans text-[11px] font-semibold px-[6px] py-px rounded-[4px] mr-1.5 align-middle border border-[var(--color-voice-whitehead)] text-[var(--color-voice-whitehead)]"
             :title="`El video muestra ${name} fija a la derecha mientras se lee este párrafo (2.f)`"
-          >{{ name }} fija</span>{{ row.paragraph.text }}
+          >{{ name }} fija</span><template v-for="(piece, k) in row.pieces" :key="k"><template v-if="!piece.caption">{{ piece.text }}</template><span
+              v-else
+              class="block my-1.5 pl-3 border-l-[3px] border-[var(--color-voice-whitehead)] italic"
+            ><span class="not-italic font-sans text-[11px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on bg-[var(--color-voice-whitehead)]">Lee el pie · {{ piece.caption.nombre }}</span>{{ piece.caption.pie }}</span></template>
 
           <!-- What to do with the chosen paragraph, in words: the round button
                on the right only shows on hover and greys out silently until
@@ -287,8 +305,9 @@ watch(() => props.selected, async () => {
               párrafo. Al volver, el render pone la flecha.
             </template>
             <template v-else>
-              Primera mención: lee el pie dentro del párrafo, justo después de nombrarla.
-              El render la pone a pantalla completa mientras lo lees, la deja
+              Primera mención: sigue leyendo hasta el final de la frase que la nombra y ahí
+              lee el pie (va marcado en el párrafo y en la presentación). El render la pone
+              a pantalla completa mientras lo lees, la deja
               {{ studio.reading.value?.pantalla?.segundosFigura ?? 3 }} s y vuelve con la flecha.
               O grábalo aparte con <b>L</b>.
             </template>

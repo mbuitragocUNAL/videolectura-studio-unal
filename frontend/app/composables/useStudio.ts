@@ -283,6 +283,35 @@ export const useStudio = () => {
     }))
   })
 
+  /**
+   * The captions read inside a paragraph, and where.
+   *
+   * 2.d: carry on to the end of the sentence that names the figure, then read
+   * its caption. The render places it the same way (beats.go: mention, then
+   * sentenceEnd), so `at` here is where the reader stops to read it. The
+   * printed caption is somewhere else on the page, or on another page, so the
+   * console and the presentation both put its text right there. A caption
+   * recorded as a take of its own (L) is not read inside the paragraph.
+   */
+  function inlineCaptions(index: number) {
+    const p = paragraphs.value[index]
+    const r = reading.value
+    if (!p || !r) return []
+    const out: { figura: string; nombre: string; pie: string; at: number; antes: string }[] = []
+    for (const e of figureEvents.value) {
+      if (e.paragraph !== index || e.modo !== 'pie' || !e.figura || figureTake(e.figura)) continue
+      const pie = r.figuras?.find(f => f.id === e.figura)?.pie?.trim()
+      if (!pie) continue
+      const i = mentionAt(p.text, e.nombre)
+      if (i < 0) continue
+      const at = sentenceEnd(p.text, i)
+      // The last words before the stop, so the reader knows where to stop.
+      const words = p.text.slice(0, at).trim().split(/\s+/)
+      out.push({ figura: e.figura, nombre: e.nombre, pie, at, antes: words.slice(-6).join(' ') })
+    }
+    return out.sort((a, b) => a.at - b.at)
+  }
+
   /** The newest kept take showing a figure with its caption, if recorded. */
   function figureTake(id: string) {
     const all = takes.value
@@ -477,11 +506,34 @@ export const useStudio = () => {
   return {
     reading, session, error, load, refreshSession, patchTake, deleteTake,
     takes, quotes, groups, sections, lines, paragraphs, paragraphAt, takeOfParagraph, takesOfParagraph, quoteTails,
-    quoteOfParagraph, firedQuotes, figureEvents, figureTake, figureName,
+    quoteOfParagraph, firedQuotes, figureEvents, figureTake, figureName, inlineCaptions,
     speakerLabel, saysTheName, turnsToRedo, nextToRecord,
     keptSeconds, overBudget, inUse,
     colourOf, quoteById, groupOfQuote, groupDuration, lineAt, positionAt,
   }
+}
+
+/** Where a figure's name appears in a text, as a whole word (sidefigures.go mention). */
+export function mentionAt(text: string, name: string) {
+  const lower = text.toLowerCase()
+  const needle = name.toLowerCase()
+  if (!needle) return -1
+  for (let i = lower.indexOf(needle); i >= 0; i = lower.indexOf(needle, i + 1)) {
+    const next = lower[i + needle.length]
+    if (next === undefined || !/[\p{L}\p{N}]/u.test(next)) return i
+  }
+  return -1
+}
+
+/** The end of the sentence that runs through i, past any closing quote (sidefigures.go sentenceEnd). */
+export function sentenceEnd(text: string, i: number) {
+  for (let j = i; j < text.length; j++) {
+    if (!'.!?…'.includes(text[j]!)) continue
+    let k = j + 1
+    while (k < text.length && '»”")]'.includes(text[k]!)) k++
+    if (k === text.length || text[k] === ' ') return k
+  }
+  return text.length
 }
 
 /** mm:ss, the only time format the studio shows. */

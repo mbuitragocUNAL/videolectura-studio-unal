@@ -42,6 +42,11 @@ Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación
 coloca sola. El elegido va iluminado: eso es lo que lees, y debajo dice qué
 hacer con él: **Grabar ¶N**, **Volver a grabar ¶N**, o qué falta abrir antes.
 
+Si el párrafo nombra una figura por primera vez, su **pie va dentro del
+párrafo**, al final de la frase que la nombra: llegas al punto y lo lees ahí
+mismo. La presentación lo muestra a la derecha, con la figura, mientras ese
+párrafo está elegido; no tienes que buscarlo en la página.
+
 Al abrir la consola **sigues donde ibas**: queda elegido el primer párrafo sin
 grabar después del último que grabaste, aunque hayas cerrado el navegador.
 

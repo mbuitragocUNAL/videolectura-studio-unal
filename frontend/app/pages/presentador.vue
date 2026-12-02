@@ -43,6 +43,14 @@ const PLATE = computed(() => {
 })
 const CHANNEL = 'estoc-studio'
 
+/**
+ * The captions to read inside the chosen paragraph (2.d), sent by the console.
+ * The printed caption sits somewhere else on the page, or on another page, and
+ * hunting for it mid-take broke the reading. The take is only sound now, so
+ * this window can carry it in plain sight: where to stop, and what to read.
+ */
+const captions = ref<{ figura: string; nombre: string; pie: string; antes: string }[]>([])
+
 const strip = useTemplateRef<HTMLElement>('strip')
 const plateVisible = ref(false)
 const arrowAt = ref<number | null>(null)
@@ -519,6 +527,7 @@ onMounted(async () => {
       case 'seek': goTo(m.value); paint(); break
       case 'nudge': scroll.y += m.value; paint(); break
       case 'figure': figureId.value = m.value ?? ''; break
+      case 'captions': captions.value = Array.isArray(m.value) ? m.value : []; break
       case 'plate': plateVisible.value = m.value; break
       case 'arrow': arrowAt.value = m.value; break
       case 'arm': void armMic(m.value); break
@@ -553,9 +562,22 @@ onMounted(async () => {
 
 <template>
   <div class="presenter">
-    <div ref="strip" class="strip">
+    <div ref="strip" class="strip" :class="{ narrow: captions.length && !plateVisible }">
       <img v-for="p in PAGES" :key="p.archivo" :src="`/assets/paginas/${p.archivo}`" :alt="p.archivo"
            :width="p.ancho" :height="p.alto">
+    </div>
+
+    <!-- Where to stop and what caption to read there (2.d). Never recorded:
+         a take is only its sound. A column beside the page, not a band over
+         it: a band covered the very sentence the reader stops at. -->
+    <div v-if="captions.length && !plateVisible && count === null" class="captions">
+      <div v-for="c in captions" :key="c.figura" class="caption">
+        <img :src="`/assets/figuras/${c.figura}-pie.png`" alt="">
+        <div>
+          <div class="caption-when">Al terminar «…{{ c.antes }}», lee el pie de la {{ c.nombre }}:</div>
+          <p>{{ c.pie }}</p>
+        </div>
+      </div>
     </div>
 
     <!-- The plate, full screen with its caption and nothing else (2.d). -->
@@ -597,6 +619,34 @@ onMounted(async () => {
   justify-content: center;
 }
 .plate img { max-width: 96vw; max-height: 96vh; object-fit: contain; }
+
+.strip.narrow { width: 66vw; }
+.captions {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 34vw;
+  overflow: hidden;
+  background: #fffdf3;
+  border-left: 3px solid #2f6fbf;
+  padding: 3vh 2vw;
+  display: flex;
+  flex-direction: column;
+  gap: 3vh;
+}
+.caption { display: flex; flex-direction: column; gap: 1.6vh; }
+.caption img { max-height: 38vh; max-width: 100%; object-fit: contain; align-self: center; }
+.caption-when {
+  font: 600 max(13px, 2vh)/1.35 system-ui, sans-serif;
+  color: #2f6fbf;
+  margin-bottom: 0.8vh;
+}
+.caption p {
+  margin: 0;
+  font: max(16px, 2.7vh)/1.45 Georgia, 'Times New Roman', serif;
+  color: #111;
+}
 
 .arrow {
   position: fixed;

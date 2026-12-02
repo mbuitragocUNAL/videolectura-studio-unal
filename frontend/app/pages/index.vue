@@ -159,6 +159,15 @@ function stepLine(delta: number) {
  * go, the position clamps at four tenths of a screen in, and both of them are
  * already behind it.
  */
+// The presentation shows, under the page, the captions read inside the chosen
+// paragraph (2.d). Sent again when it connects, and when a caption gets a take
+// of its own (L), which takes it out of the paragraph.
+watch(
+  () => [transport.paragraph.value, transport.connected.value, studio.inlineCaptions(transport.paragraph.value)] as const,
+  ([index, connected]) => { if (connected) transport.showCaptions(studio.inlineCaptions(index)) },
+  { immediate: true, deep: true },
+)
+
 function goToParagraph(index: number) {
   const list = studio.paragraphs.value
   if (!list.length) return

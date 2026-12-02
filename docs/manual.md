@@ -471,7 +471,11 @@ leerlo, en la misma toma, después del pie.
 ### El pie leído dentro del párrafo (2.d)
 
 No hace falta grabar el pie aparte: se puede leer dentro de la toma del
-párrafo, justo después de nombrar la figura. Al renderizar, el estudio pasa
+párrafo: se sigue leyendo hasta el final de la frase que nombra la figura y
+ahí se lee el pie. No hay que buscarlo en la página: la consola lo pone dentro
+del párrafo, en ese punto, y la presentación lo muestra en una columna a la
+derecha (con la figura y las últimas palabras antes de la pausa) mientras ese
+párrafo está elegido. Esa columna no se graba: la toma es solo audio. Al renderizar, el estudio pasa
 por Whisper todas las tomas (con el texto compuesto, que corre línea por línea;
 con las páginas, solo las que tienen una figura en medio) (`preparar/alinear.py`,
 modelo `STUDIO_WHISPER_MODEL`, «small» por defecto; como contexto solo le da

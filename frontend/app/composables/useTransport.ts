@@ -375,6 +375,9 @@ export const useTransport = () => {
     send('plate', !state.value.plate)
   }
   const putArrow = (at: number | null) => send('arrow', at)
+  /** The captions to read inside the chosen paragraph, for the presentation. */
+  const showCaptions = (list: { figura: string; nombre: string; pie: string; antes: string }[]) =>
+    send('captions', list.map(({ figura, nombre, pie, antes }) => ({ figura, nombre, pie, antes })))
 
   /** Jump to a section, which is how you go back and re-read one. */
   function goToSection(index: number) {
@@ -399,7 +402,7 @@ export const useTransport = () => {
     state, connected, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
     nextQuote, playing, playingQuote,
     recording, paused, armed, busy, deviceLabel,
-    connect, disconnect, openPresenter,
+    connect, disconnect, openPresenter, showCaptions,
     armMic, refreshDevices, toggleMute,
     playNext, replayPrevious, playQuote, currentQuote, stopChain,
     startTake, pauseTake, resumeTake, stopTake, discardTake,
