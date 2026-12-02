@@ -518,6 +518,7 @@ watch([doc, () => analysis.value?.figuras], async () => {
 
 function addQuote(texto: string, personaje = '') {
   config.cita.push({ personaje: personaje.trim(), texto: texto.trim() })
+  open[5] = true   // added from the page: show it where it landed
 }
 /** The text of the paragraph a line belongs to, as one string (hyphens joined). */
 function paragraphText(line: Linea) {
@@ -614,6 +615,53 @@ const pageWidth = computed(() => Math.max(280, Math.min(620, (rightWidth.value -
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 
 const fueraDeRango = (s: number) => s < 300 || s > 1500
+
+/* ---------- the steps as an accordion ---------- */
+
+type StepState = 'hecho' | 'atencion' | 'pendiente' | 'opcional'
+/** How each step stands and its one-line summary, for its closed row. */
+const steps = computed<Record<number, { state: StepState; summary: string }>>(() => {
+  const a = analysis.value
+  const figs = a?.figuras ?? []
+  const missing = figs.filter(f => !f.encontrada && !f.omitida).length
+  const quoteErrors = (a?.citas ?? []).filter(c => c.error).length
+  const dur = a?.duracion?.['150']
+  const music = config.musica?.archivo
+  return {
+    1: { state: bookName.value ? 'hecho' : 'pendiente', summary: bookName.value || 'Elige el libro del estante o sube el PDF.' },
+    2: { state: pages.value.length ? 'hecho' : 'pendiente',
+         summary: pages.value.length ? `${config.lectura.paginas}${chosenChapter.value ? ` · ${chosenChapter.value.titulo}` : ''}` : 'Elige el capítulo o las páginas.' },
+    3: { state: a ? 'hecho' : 'pendiente',
+         summary: a ? `p. ${lines.value[a.desde]?.pag} → p. ${lines.value[a.hasta]?.pag} · «${(lines.value[a.desde]?.t ?? '').slice(0, 40)}»` : '' },
+    4: { state: missing ? 'atencion' : 'hecho',
+         summary: !figs.length ? 'El texto no nombra figuras.'
+           : `${figs.length} ${figs.length === 1 ? 'figura' : 'figuras'}${missing ? ` · ${missing} sin su pie encontrado` : ''}` },
+    5: { state: quoteErrors ? 'atencion' : config.cita.length || !a?.candidatas.length ? 'hecho' : 'pendiente',
+         summary: quoteErrors ? `${quoteErrors} ${quoteErrors === 1 ? 'cita no se encuentra' : 'citas no se encuentran'} en el texto`
+           : config.cita.length ? `${config.cita.length} ${config.cita.length === 1 ? 'cita' : 'citas'} · ${speakers.value.join(', ') || 'sin personaje'}`
+             : a?.candidatas.length ? `${a.candidatas.length} sugeridas, ninguna elegida` : 'Sin citas.' },
+    6: { state: !ready.value ? 'pendiente' : dur !== undefined && fueraDeRango(dur) ? 'atencion' : 'hecho',
+         summary: dur !== undefined && fueraDeRango(dur) ? `Dura unos ${clock(dur)}: fuera de 5 a 25 minutos` : videoTitle.value },
+    7: { state: 'opcional', summary: music ? `${music} · ${config.musica?.nivel ?? 14} dB bajo la voz` : 'Sin música.' },
+  }
+})
+
+/** Which steps are open. The first time the reading loads, the first step that
+ *  is not done opens; a reading that is all done opens closed, a list of summaries. */
+const open = reactive<Record<number, boolean>>({})
+const opened = ref(false)
+watch([() => loading.value, analysis, () => bookName.value], () => {
+  if (opened.value || loading.value) return
+  if (bookName.value && !analysis.value && pages.value.length) return   // wait for the analysis
+  opened.value = true
+  const first = [1, 2, 3, 4, 5, 6].find(n => steps.value[n]!.state !== 'hecho')
+  if (first) open[first] = true
+}, { immediate: true })
+const allOpen = computed(() => [1, 2, 3, 4, 5, 6, 7].every(n => open[n]))
+function toggleAll() {
+  const to = !allOpen.value
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) open[n] = to
+}
 </script>
 
 <template>
@@ -639,18 +687,25 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 
     <div class="flex-1 flex min-h-0">
       <!-- ================= controls ================= -->
-      <aside class="w-[400px] shrink-0 border-r border-score-grid overflow-y-auto px-4 py-4 flex flex-col gap-5 text-sm">
-        <UAlert v-if="error" color="error" variant="subtle" :title="error" />
-        <UAlert v-if="saved" color="success" variant="subtle"
+      <aside class="w-[400px] shrink-0 border-r border-score-grid overflow-y-auto px-4 py-3 flex flex-col text-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[12px] text-score-dim">
+            {{ [1, 2, 3, 4, 5, 6].filter(n => steps[n]!.state === 'hecho').length }} de 6 pasos listos
+          </span>
+          <UButton size="xs" variant="ghost" :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'" @click="toggleAll">
+            {{ allOpen ? 'Cerrar todo' : 'Abrir todo' }}
+          </UButton>
+        </div>
+        <UAlert v-if="error" color="error" variant="subtle" :title="error" class="shrink-0 mb-2" />
+        <UAlert v-if="saved" color="success" variant="subtle" class="shrink-0 mb-2"
                 :title="`Preparada: ${saved.lineas} líneas, ${saved.figuras} figuras, ${saved.citas} citas`"
                 :description="saved.avisos.join(' · ') || 'lectura.toml escrito. Ya se puede grabar.'" />
         <!-- What the course's reading list asks beyond the pages (cursos/*.toml). -->
-        <UAlert v-if="config.lectura.nota" color="primary" variant="subtle" icon="i-lucide-info" class="shrink-0"
+        <UAlert v-if="config.lectura.nota" color="primary" variant="subtle" icon="i-lucide-info" class="shrink-0 mb-2"
                 title="Lo que pide el documento del curso" :description="config.lectura.nota" />
 
         <!-- 1. Libro -->
-        <section>
-          <h2 class="paso"><span>1</span> Libro</h2>
+        <PrepStep v-model:open="open[1]" :n="1" title="Libro" :summary="steps[1]!.summary" :state="steps[1]!.state">
           <div class="flex flex-col gap-1">
             <button v-for="b in shelf" :key="b.nombre"
                     class="text-left px-2.5 py-1.5 rounded-[4px] border text-[13px] truncate"
@@ -670,11 +725,10 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             </label>
             <p class="text-[11px] text-score-faint">Los libros quedan en <code>libros/</code>, fuera de git.</p>
           </div>
-        </section>
+        </PrepStep>
 
         <!-- 2. Páginas -->
-        <section v-if="doc">
-          <h2 class="paso"><span>2</span> Páginas</h2>
+        <PrepStep v-if="doc" v-model:open="open[2]" :n="2" title="Páginas" :summary="steps[2]!.summary" :state="steps[2]!.state">
           <p class="text-[12px] text-score-dim mb-2">Elige el capítulo en el índice del libro, o escribe las páginas del PDF.</p>
           <div class="max-h-[220px] overflow-y-auto border border-score-grid rounded-[4px] mb-2">
             <button v-for="c in chapters" :key="`${c.titulo}${c.pagina}`"
@@ -691,12 +745,11 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             Páginas del PDF
             <UInput v-model="config.lectura.paginas" placeholder="207-218" class="flex-1" @change="resetStretch" />
           </label>
-        </section>
+        </PrepStep>
 
         <!-- 3. Tramo: two fields, each with its line, its page and the two ways
              to set it (point at the line, or jump to a section). -->
-        <section v-if="analysis">
-          <h2 class="paso"><span>3</span> Dónde empieza y dónde termina</h2>
+        <PrepStep v-if="analysis" v-model:open="open[3]" :n="3" title="Dónde empieza y dónde termina" :summary="steps[3]!.summary" :state="steps[3]!.state">
           <div class="grid gap-2">
             <div
               v-for="k in (['desde', 'hasta'] as const)"
@@ -735,11 +788,10 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             </div>
           </div>
           <UButton size="xs" variant="link" class="px-0 mt-1" @click="wholePages">Usar las páginas completas</UButton>
-        </section>
+        </PrepStep>
 
         <!-- 4. Figuras -->
-        <section v-if="analysis">
-          <h2 class="paso"><span>4</span> Figuras y láminas</h2>
+        <PrepStep v-if="analysis" v-model:open="open[4]" :n="4" title="Figuras y láminas" :summary="steps[4]!.summary" :state="steps[4]!.state">
           <p class="text-[12px] text-score-dim mb-2">
             Primera mención: con su pie. Las siguientes: sin pie, {{ config.pantalla.segundos_figura }} s.
             Siempre con flecha al volver. La barra de color en la página marca dónde queda fija a la derecha (2.f).
@@ -788,12 +840,11 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             figura fija ocupa
             <UInput v-model.number="config.pantalla.ancho_figura" size="xs" type="number" step="0.02" class="w-16" />
           </div>
-        </section>
+        </PrepStep>
 
         <!-- 5. Citas: the suggestions first (block quotes, with who speaks),
              then the quotes already chosen, each as a card in its voice's colour. -->
-        <section v-if="analysis">
-          <h2 class="paso"><span>5</span> Citas con voz sintética</h2>
+        <PrepStep v-if="analysis" v-model:open="open[5]" :n="5" title="Citas con voz sintética" :summary="steps[5]!.summary" :state="steps[5]!.state">
           <p class="text-[12px] text-score-dim mb-3">
             Lo que otra persona dijo o escribió, citado textualmente, suena con voz sintética (2.i).
             Agrega una sugerida, o haz clic en un párrafo de la página y elige «Es una cita».
@@ -858,11 +909,10 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               Al guardar la lectura se pueden diseñar las voces y generar los clips aquí mismo.
             </div>
           </template>
-        </section>
+        </PrepStep>
 
         <!-- 6. Datos -->
-        <section v-if="doc">
-          <h2 class="paso"><span>6</span> Datos del video</h2>
+        <PrepStep v-if="doc" v-model:open="open[6]" :n="6" title="Datos del video" :summary="steps[6]!.summary" :state="steps[6]!.state">
           <div class="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1.5 items-center text-[12px]">
             <span class="text-score-dim">Curso</span>
             <USelect v-model="config.lectura.curso" :items="['ME', 'LP']" size="xs" class="w-24" />
@@ -885,13 +935,12 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             <div class="text-score-faint">El lineamiento pide entre 5 y 25 minutos.</div>
           </div>
           <div class="mt-2 text-[11px] text-score-faint">Carpeta: <code>lecturas/{{ folder }}</code></div>
-        </section>
+        </PrepStep>
 
         <!-- 7. Música -->
-        <section v-if="analysis">
-          <h2 class="paso"><span>7</span> Música de fondo</h2>
+        <PrepStep v-if="analysis" v-model:open="open[7]" :n="7" title="Música de fondo" :summary="steps[7]!.summary" :state="steps[7]!.state">
           <MusicPicker :config="config" />
-        </section>
+        </PrepStep>
 
         <section v-if="analysis?.avisos.length">
           <UAlert color="warning" variant="subtle" title="Avisos" :description="analysis.avisos.join(' · ')" />
@@ -1020,15 +1069,6 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 </template>
 
 <style scoped>
-.paso {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 14px;
-  color: var(--ui-text-highlighted); font-weight: 600; margin-bottom: 8px;
-}
-.paso span {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  border: 1px solid var(--color-score-edge); color: var(--color-score-dim); font-size: 11px;
-}
 .menu-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; text-align: left;
 }
