@@ -47,12 +47,12 @@ const emit = defineEmits<{ select: [value: string] }>()
         </span>
         <span class="flex flex-col leading-[1.15]">
           <span
-            class="text-[12.5px] font-semibold flex items-center gap-1"
+            class="text-[13px] font-semibold flex items-center gap-1"
             :class="current === s.value ? 'text-[var(--ui-text-highlighted)]' : 'text-score-dim group-hover:text-[var(--ui-text)]'"
           >
             <UIcon :name="s.icon" class="size-3.5" />{{ s.label }}
           </span>
-          <span class="text-[10.5px] tabular text-score-faint whitespace-nowrap">{{ s.detail }}</span>
+          <span class="hidden lg:block text-[12px] tabular text-score-faint whitespace-nowrap">{{ s.detail }}</span>
         </span>
       </button>
     </template>

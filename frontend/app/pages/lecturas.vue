@@ -13,11 +13,14 @@ interface Entry {
   curso: string
   nota?: string
   preparada: boolean
+  renderizada?: boolean
   activa: boolean
   tomas: number
 }
 
 const lista = ref<Entry[]>([])
+/** Until the first answer, «no hay lecturas» would be a lie. */
+const cargando = ref(true)
 const carpetaActiva = ref('')
 const error = ref('')
 const abriendo = ref('')
@@ -29,6 +32,8 @@ async function cargar() {
     carpetaActiva.value = r.carpetaActiva
   } catch (e: any) {
     error.value = e?.data?.error ?? e?.message ?? String(e)
+  } finally {
+    cargando.value = false
   }
 }
 onMounted(cargar)
@@ -47,6 +52,14 @@ async function abrir(id: string) {
 }
 
 const enLaLista = computed(() => lista.value.some(l => l.activa))
+
+/** Where a reading stands in Preparar → Grabar → Renderizar, in the words of the steps. */
+function etapa(l: Entry) {
+  if (!l.preparada) return { label: 'Por preparar', tone: 'text-score-dim', dot: 'bg-score-edge' }
+  if (l.renderizada) return { label: `Video listo · ${l.tomas} ${l.tomas === 1 ? 'toma' : 'tomas'}`, tone: 'text-[var(--color-voice-glaucon)]', dot: 'bg-[var(--color-voice-glaucon)]' }
+  if (l.tomas) return { label: `Grabando · ${l.tomas} ${l.tomas === 1 ? 'toma' : 'tomas'}`, tone: 'text-highlighted', dot: 'bg-[var(--color-voice-zenon)]' }
+  return { label: 'Lista para grabar', tone: 'text-highlighted', dot: 'bg-score-dim' }
+}
 
 const CURSOS: Record<string, string> = {
   ME: 'Modelos Estocásticos y Simulación',
@@ -70,62 +83,75 @@ const grupos = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-screen px-8 py-8 max-w-[880px] mx-auto">
-    <div class="flex items-center gap-3 mb-8">
+  <div class="min-h-screen px-4 sm:px-8 py-6 sm:py-8 max-w-[880px] mx-auto">
+    <div class="flex items-center gap-2 sm:gap-3 mb-8">
       <NuxtLink to="/" class="text-score-dim hover:text-highlighted text-sm flex items-center gap-1">
         <UIcon name="i-lucide-arrow-left" class="size-4" /> Estudio
       </NuxtLink>
       <div class="flex-1" />
       <HelpMenu pantalla="Lecturas" :aviso="error || null" />
       <ThemeMenu />
-      <UButton to="/preparar" icon="i-lucide-plus" color="primary" variant="solid">Nueva lectura</UButton>
+      <UButton to="/preparar" icon="i-lucide-plus" color="neutral" variant="subtle" aria-label="Nueva lectura">Nueva<span class="hidden sm:inline">&nbsp;lectura</span></UButton>
     </div>
 
     <h1 class="text-2xl font-semibold mb-1">Lecturas</h1>
     <p class="text-score-dim text-sm mb-6">
-      Cada lectura es una carpeta en <code>lecturas/</code> con su <code>lectura.toml</code>, sus
-      páginas y sus tomas.
+      Cada lectura pasa por tres pasos: prepararla, grabarla y renderizar el video.
       <template v-if="!enLaLista && carpetaActiva">
-        Ahora se graba <b class="text-highlighted">{{ carpetaActiva }}</b>, que está fuera de esa carpeta.
+        En el estudio está abierta <b class="text-highlighted">{{ carpetaActiva }}</b>, una lectura que no está en esta lista.
       </template>
     </p>
 
     <UAlert v-if="error" color="error" variant="subtle" :title="error" class="mb-4" />
 
-    <div v-if="!lista.length && !error" class="text-score-dim text-sm py-10 text-center border border-dashed border-score-edge rounded-md">
+    <div v-if="cargando" class="text-score-dim text-sm py-10 text-center" role="status">
+      Cargando las lecturas…
+    </div>
+
+    <div v-else-if="!lista.length && !error" class="text-score-dim text-sm py-10 text-center border border-dashed border-score-edge rounded-md">
       Todavía no hay lecturas. Empieza con «Nueva lectura».
     </div>
 
     <section v-for="g in grupos" :key="g.titulo" class="mb-8">
-    <h2 class="text-[13px] uppercase tracking-wider text-score-dim mb-1">{{ g.titulo }}</h2>
+    <h2 class="text-[16px] font-semibold mb-1">{{ g.titulo }}</h2>
     <p v-if="g.nota" class="text-[12px] text-score-faint mb-3">{{ g.nota }}</p>
     <div class="flex flex-col gap-2">
       <div
         v-for="l in g.lecturas"
         :key="l.id"
-        class="flex items-center gap-4 px-4 py-3 rounded-md border"
+        class="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3 px-4 py-3 rounded-md border"
         :class="l.activa ? 'border-signal/50 bg-score-stave' : 'border-score-grid hover:border-score-edge'"
       >
-        <div class="text-2xl font-semibold tabular w-12" :class="l.activa ? 'text-signal' : 'text-score-dim'">
+        <div class="text-[20px] font-semibold tabular w-9 shrink-0" :class="l.activa ? 'text-signal' : 'text-score-dim'">
           {{ String(l.numero).padStart(2, '0') }}
         </div>
-        <div class="flex-1 min-w-0">
-          <div class="font-medium truncate">{{ l.titulo || l.id }}</div>
-          <div class="text-[12px] text-score-dim">
-            páginas {{ l.paginas || '—' }} ·
-            {{ l.preparada ? `${l.tomas} toma${l.tomas === 1 ? '' : 's'}` : 'sin preparar' }}
-            <span v-if="l.activa"> · en el estudio ahora</span>
+        <div class="flex-1 min-w-0 basis-[calc(100%-4rem)] sm:basis-auto">
+          <div class="text-[15px] font-medium">{{ l.titulo || l.id }}</div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] mt-0.5">
+            <span class="flex items-center gap-1.5" :class="etapa(l).tone">
+              <span class="size-1.5 rounded-full" :class="etapa(l).dot" />{{ etapa(l).label }}
+            </span>
+            <span class="text-score-dim">páginas {{ l.paginas || '—' }}</span>
+            <span v-if="l.activa" class="text-score-dim">abierta en el estudio</span>
           </div>
-          <div v-if="l.nota" class="text-[12px] text-score-faint mt-0.5 line-clamp-2" :title="l.nota">{{ l.nota }}</div>
+          <div v-if="l.nota" class="text-[12px] text-score-dim mt-1 line-clamp-2" :title="l.nota">{{ l.nota }}</div>
         </div>
-        <UButton :to="`/preparar?id=${l.id}`" variant="ghost" icon="i-lucide-sliders-horizontal">Preparar</UButton>
-        <UButton
-          :disabled="!l.preparada"
-          :loading="abriendo === l.id"
-          :variant="l.activa ? 'subtle' : 'solid'"
-          icon="i-lucide-mic"
-          @click="l.activa ? navigateTo('/') : abrir(l.id)"
-        >{{ l.activa ? 'Volver a grabar' : 'Grabar' }}</UButton>
+        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+          <UButton
+            :to="`/preparar?id=${l.id}`"
+            :variant="l.preparada ? 'ghost' : 'solid'"
+            color="neutral"
+            icon="i-lucide-sliders-horizontal"
+          >Preparar</UButton>
+          <UButton
+            v-if="l.preparada"
+            :loading="abriendo === l.id"
+            :variant="l.activa ? 'subtle' : 'solid'"
+            color="neutral"
+            icon="i-lucide-mic"
+            @click="l.activa ? navigateTo('/') : abrir(l.id)"
+          >{{ l.activa ? 'Volver al estudio' : l.tomas ? 'Seguir grabando' : 'Grabar' }}</UButton>
+        </div>
       </div>
     </div>
     </section>

@@ -8,16 +8,16 @@
   --color-score-stave: #15181d;
   --color-score-grid:  #1e232a;
   --color-score-edge:  #2b323b;
-  --color-score-dim:   #79828d;
-  --color-score-faint: #4a525c;
+  --color-score-dim:   #a3acb6;   /* secondary text, 8:1 on the ground */
+  --color-score-faint: #808a95;   /* meta and hints, the lightest grey that still reads (5:1) */
   --color-signal:      #f5f749;
 
   /* What the dark theme hard-wired, as tokens a light theme can redefine. */
   --color-score-tint:  #ffffff;   /* hover and selection washes, used at 3–8 % */
   --color-score-on:    #0d0f12;   /* text on a coloured chip: dark in both themes */
   --color-score-read:  #98a2b0;   /* a paragraph still to record */
-  --color-score-done:  #6b7484;   /* a paragraph already recorded */
-  --color-score-tail:  #565e6c;   /* the tail of a quote, nobody's take */
+  --color-score-done:  #8a939e;   /* a paragraph already recorded */
+  --color-score-tail:  #7a848f;   /* the tail of a quote, nobody's take */
   --color-score-block: #1d232b;   /* a take on the timeline */
   --color-score-block-edge: #2a323c;
   --color-score-rule:  rgba(255, 255, 255, .018);  /* the ruled-paper grid */
@@ -75,8 +75,8 @@ html.light {
   --color-score-stave: #ffffff;
   --color-score-grid:  #e2e6eb;
   --color-score-edge:  #cbd2da;
-  --color-score-dim:   #59626d;
-  --color-score-faint: #8a939d;
+  --color-score-dim:   #4a535e;
+  --color-score-faint: #666f7a;
   --color-signal:      #8f6400;
 
   --color-voice-socrates:  #c96a0e;
@@ -88,8 +88,8 @@ html.light {
 
   --color-score-tint:  #0b0d10;
   --color-score-read:  #2f3741;
-  --color-score-done:  #7c858f;
-  --color-score-tail:  #a3abb4;
+  --color-score-done:  #5f6873;
+  --color-score-tail:  #666f7a;
   --color-score-block: #e4e8ed;
   --color-score-block-edge: #c6cdd5;
   --color-score-rule:  rgba(11, 13, 16, .035);
@@ -124,10 +124,13 @@ html, body, #__nuxt {
 }
 
 body {
-  /* One hairline grid under everything: the score is ruled paper. */
-  background-image: repeating-linear-gradient(
-    90deg, var(--color-score-rule) 0 1px, transparent 1px 64px
-  );
+  /* One hairline grid under everything: the score is ruled paper. It is the
+     studio's identity and stays on purpose. */
+  background-image: repeating-linear-gradient(90deg, var(--color-score-rule) 0 1px, transparent 1px 64px); /* taste-skill-ignore */
 }
+
+/* A cut: audio the montage drops. The hatch is a data mark (cut, not silence),
+   the same in the score and in the montage. */
+.corte-trama { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-voice-zenon) 22%, transparent) 0 4px, transparent 4px 8px); } /* taste-skill-ignore */
 
 .tabular { font-variant-numeric: tabular-nums; }

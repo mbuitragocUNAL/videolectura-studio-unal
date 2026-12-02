@@ -255,7 +255,7 @@ function cutLength(c: Cut) {
       <template v-for="t in ticks" :key="t.t">
         <div class="absolute top-0 bottom-0 w-px bg-white/10" :style="{ left: `${at(t.t)}%` }" />
         <div
-          class="absolute top-[1px] pl-1 text-[8.5px] tabular text-score-faint"
+          class="absolute top-[1px] pl-1 text-[11px] tabular text-score-faint"
           :style="{ left: `${at(t.t)}%` }"
         >{{ t.label }}</div>
       </template>
@@ -286,8 +286,7 @@ function cutLength(c: Cut) {
       :style="{ left: `${at(c.from)}%`, width: `${widthOf(cutLength(c))}%` }"
     >
       <div
-        class="absolute inset-0 border-x border-[var(--color-voice-zenon)]"
-        style="background: repeating-linear-gradient(45deg, rgba(255,84,112,.24) 0 5px, transparent 5px 10px)"
+        class="absolute inset-0 border-x border-[var(--color-voice-zenon)] corte-trama"
         :title="`corte · ${cutLength(c).toFixed(2)} s`"
       />
       <div
@@ -299,7 +298,7 @@ function cutLength(c: Cut) {
         @mousedown="grabCut($event, index, 'to')"
       />
       <button
-        class="absolute -top-[1px] left-1/2 -translate-x-1/2 px-1 rounded-b-[2px] bg-[var(--color-voice-zenon)] text-score-on text-[9px] leading-[13px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
+        class="absolute -top-[1px] left-1/2 -translate-x-1/2 px-1 rounded-b-[2px] bg-[var(--color-voice-zenon)] text-score-on text-[11px] leading-[13px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
         title="quitar el corte"
         @mousedown.stop
         @click.stop="emit('uncut', index)"
@@ -328,7 +327,7 @@ function cutLength(c: Cut) {
       :title="`${cueLabel(b.cue)} · ${(b.to - b.from).toFixed(1)} s`"
     >
       <span
-        class="absolute bottom-0 left-0 px-0.5 text-[8px] font-bold tabular text-score-on rounded-t-[2px]"
+        class="absolute bottom-0 left-0 px-0.5 text-[11px] font-bold tabular text-score-on rounded-t-[2px]"
         :style="{ background: cueColour(b.cue) }"
       >{{ b.cue.quote.slice(0, 2) }}</span>
     </div>
@@ -336,7 +335,6 @@ function cutLength(c: Cut) {
     <!-- the playhead -->
     <div
       class="absolute top-[15px] bottom-0 w-px bg-signal pointer-events-none z-10"
-      style="box-shadow: 0 0 10px rgba(245,247,73,.6)"
       :style="{ left: `${at(time)}%` }"
     />
     <div
@@ -347,7 +345,7 @@ function cutLength(c: Cut) {
 
     <!-- the strip position, which is the coordinate the reader thinks in -->
     <div class="absolute inset-x-0 bottom-0 h-[14px] bg-score-stave/80 border-t border-score-grid pointer-events-none flex items-center px-1.5">
-      <span class="text-[8.5px] tabular text-score-faint">
+      <span class="text-[11px] tabular text-score-faint">
         {{ clock(view.from) }} – {{ clock(view.to) }}
         <span v-if="hover !== null" class="text-score-dim ml-2">
           · {{ hover.toFixed(2) }} s

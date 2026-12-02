@@ -46,3 +46,4 @@ guia/pasos/*/video/.hyperframes/
 guia/pasos/*/*.mp4
 guia/**/.thumbnails/
 guia/**/.waveform-cache/
+.taste-skill/

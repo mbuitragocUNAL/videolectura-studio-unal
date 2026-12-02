@@ -64,7 +64,7 @@ onMounted(draw)
 </script>
 
 <template>
-  <div ref="root" class="relative bg-white rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,.45)]"
+  <div ref="root" class="relative bg-white rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,.45)]" data-ui
        :style="{ width: `${width}px`, height: `${height}px` }">
     <canvas ref="canvas" class="block" />
     <template v-if="scale">
@@ -102,6 +102,6 @@ onMounted(draw)
         }"
       />
     </template>
-    <div class="absolute -top-5 left-0 text-[10px] text-score-dim tabular">p. {{ page }}</div>
+    <div class="absolute -top-5 left-0 text-[11px] text-score-dim tabular">p. {{ page }}</div>
   </div>
 </template>

@@ -230,7 +230,7 @@ const overBudget = computed(() => total.value > 25 * 60)
 
 <template>
   <div class="flex flex-col gap-2.5 min-h-0">
-    <div class="flex items-baseline gap-2 text-[9.5px] uppercase tracking-[0.12em] text-score-faint">
+    <div class="flex items-baseline gap-2 text-[11px] tracking-[0.12em] text-score-faint">
       <UIcon name="i-lucide-clapperboard" class="size-3" />
       <span>Montaje</span>
       <span class="tabular text-score-dim">
@@ -239,14 +239,14 @@ const overBudget = computed(() => total.value > 25 * 60)
       <span v-if="overBudget" class="tabular text-warning normal-case tracking-normal">
         se pasa de 25 min
       </span>
-      <span v-if="missing.length" class="ml-auto normal-case tracking-normal text-[10.5px] text-warning">
+      <span v-if="missing.length" class="ml-auto normal-case tracking-normal text-[12px] text-warning">
         {{ missing.length === 1 ? 'falta 1 párrafo' : `faltan ${missing.length} párrafos` }} por grabar
       </span>
       <!-- Re-reading a paragraph leaves the earlier attempt on disk and out of
            the video. Saying so beats letting the folder quietly fill up. -->
       <button
         v-if="superseded.length"
-        class="normal-case tracking-normal text-[10.5px] text-score-dim hover:text-highlighted underline underline-offset-2"
+        class="normal-case tracking-normal text-[12px] text-score-dim hover:text-highlighted underline underline-offset-2"
         :class="missing.length ? 'ml-2' : 'ml-auto'"
         :disabled="purging"
         :title="superseded.map(t => t.label).join('\n')"
@@ -288,13 +288,12 @@ const overBudget = computed(() => total.value > 25 * 60)
           >
             <span
               v-if="widthPct(b.to - b.from) > 2.5"
-              class="absolute inset-x-1 top-[3px] text-[9px] tabular text-score-dim truncate"
+              class="absolute inset-x-1 top-[3px] text-[11px] tabular text-score-dim truncate"
             >{{ b.label }}</span>
           </div>
 
           <div
             class="absolute inset-y-0 w-px bg-signal pointer-events-none"
-            style="box-shadow: 0 0 10px rgba(245,247,73,.6)"
             :style="{ left: `${pct(time)}%` }"
           />
 
@@ -362,7 +361,7 @@ const overBudget = computed(() => total.value > 25 * 60)
           </div>
         </div>
 
-        <p class="text-[10.5px] text-score-faint">
+        <p class="text-[12px] text-score-faint">
           Rueda para acercar · <b>shift</b> y arrastrar para desplazar · clic en
           un bloque para ir a él, doble clic para editarlo.
           <span v-if="zoomed" class="text-score-dim">

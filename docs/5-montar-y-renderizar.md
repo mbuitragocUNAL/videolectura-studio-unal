@@ -30,9 +30,14 @@ Un corte que se tragaría una cita se rechaza: ese silencio es donde suena la ci
 
 ## El render
 
-En el paso **3 · Renderizar**, el resumen dice cuántas tomas hay y cuánto dura el montaje,
-con un aviso si se sale de los 5–25 minutos. **Montar el video** lo arranca; la
-barra muestra en qué va, y la consola sigue usable mientras tanto.
+En el paso **3 · Renderizar**, arriba está lo que entra al video (párrafos
+grabados, cuánto suman las tomas, citas que suenan, cortes) y debajo una lista
+**Antes de renderizar**: párrafos sin grabar, duración fuera de 5–25 minutos,
+citas que no sonaron, tomas que saturan; cada una con un botón para ir a
+arreglarla. **Renderizar video** lo arranca; la barra muestra en qué va, y la
+consola sigue usable mientras tanto. Al terminar queda para descargar, y abajo
+dice cómo entregarlo. Si ya habías renderizado antes, el último video aparece
+ahí aunque hayas cerrado el estudio.
 
 Lo que hace, en orden:
 

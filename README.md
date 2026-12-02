@@ -78,7 +78,7 @@ callas mientras suenan.
 
 [![Paso 5: montar y renderizar](https://img.youtube.com/vi/7YBjXaY3VPY/maxresdefault.jpg)](https://youtu.be/7YBjXaY3VPY)
 
-El montaje es opcional: recorta tropiezos sin regrabar. **Montar el video**
+El montaje es opcional: recorta tropiezos sin regrabar. **Renderizar video**
 escucha cada toma, recorta pausas, iguala el volumen y compone la imagen: el
 texto corre con tu voz, las figuras aparecen con su pie al leerlo y vuelven con
 flecha. Sale `final.mp4` en 1080p.

@@ -16,10 +16,10 @@ defineProps<{
 <template>
   <div class="flex items-stretch mb-[3px]">
     <div class="w-[104px] shrink-0 pr-3 flex flex-col justify-center border-r border-score-grid">
-      <div class="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-score-dim leading-tight">
+      <div class="text-[11px] font-semibold tracking-[0.13em] text-score-dim leading-tight">
         {{ name }}
       </div>
-      <div v-if="meta" class="text-[9px] text-score-faint tabular mt-0.5 leading-tight">
+      <div v-if="meta" class="text-[11px] text-score-faint tabular mt-0.5 leading-tight">
         {{ meta }}
       </div>
     </div>

@@ -62,10 +62,31 @@ watch(() => level.value.rms, (v) => {
 
 <template>
   <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave overflow-hidden">
+    <!-- Setup in the order it has to happen. Only the next step due is a filled
+         button, so the panel always says what to do now: the presentation, then
+         the microphone, then Grabar. -->
+    <div class="p-3 border-b border-score-grid">
+      <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
+        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-monitor" class="size-3.5" />Presentación</span>
+        <span :class="connected ? 'text-[var(--color-voice-glaucon)]' : ''">{{ connected ? 'abierta' : 'sin abrir' }}</span>
+      </div>
+      <template v-if="!connected">
+        <UButton block size="sm" color="neutral" variant="solid" icon="i-lucide-external-link" @click="transport.openPresenter()">
+          Abrir presentación
+        </UButton>
+        <p class="text-[12px] text-score-dim mt-2">
+          Es la ventana desde la que lees. Ponla en la pantalla que vas a mirar.
+        </p>
+      </template>
+      <p v-else class="text-[12px] text-score-dim">
+        El texto sigue al párrafo que elijas en la lista.
+      </p>
+    </div>
+
     <!-- microphone -->
     <div class="p-3 border-b border-score-grid">
-      <div class="flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
-        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-mic" class="size-3" />Micrófono</span>
+      <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
+        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-mic" class="size-3.5" />Micrófono</span>
         <span :class="verdict.tone">{{ verdict.label }}</span>
       </div>
       <p v-if="armed && held >= 0.98" class="text-[11px] leading-snug text-[var(--color-voice-zenon)] mb-2">
@@ -78,7 +99,8 @@ watch(() => level.value.rms, (v) => {
         <UButton
           block
           size="sm"
-          variant="subtle"
+          color="neutral"
+          :variant="connected ? 'solid' : 'subtle'"
           icon="i-lucide-mic"
           :loading="mic.asking.value"
           :disabled="!connected || mic.asking.value"
@@ -89,11 +111,11 @@ watch(() => level.value.rms, (v) => {
           <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
           <span>{{ mic.problem.value }}</span>
         </p>
-        <p v-else-if="!connected" class="text-[11px] text-score-faint mt-2">
-          Abre primero la ventana de presentación.
+        <p v-else-if="!connected" class="text-[12px] text-score-dim mt-2">
+          Después de abrir la presentación.
         </p>
-        <p v-else class="text-[11px] text-score-faint mt-2">
-          Chrome pedirá el permiso en esta ventana.
+        <p v-else class="text-[12px] text-score-dim mt-2">
+          Chrome pedirá el permiso en esta ventana. Si usas audífonos Bluetooth, elige el micrófono del computador.
         </p>
       </template>
 
@@ -127,7 +149,7 @@ watch(() => level.value.rms, (v) => {
             :style="{ height: `${Math.max(2, Math.min(1, v * 3) * 100)}%`, opacity: state.muted ? 0.2 : 1 }"
           />
         </div>
-        <div class="flex justify-between text-[9px] tabular text-score-faint mt-1">
+        <div class="flex justify-between text-[11px] tabular text-score-faint mt-1">
           <span>−40</span>
           <span class="text-score-dim">{{ dbfs > -98 ? `${dbfs.toFixed(0)} dB` : '—' }}</span>
           <span>0</span>
@@ -141,8 +163,8 @@ watch(() => level.value.rms, (v) => {
 
     <!-- transport -->
     <div class="p-3">
-      <div class="flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
-        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-video" class="size-3" />Toma</span>
+      <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
+        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-circle-dot" class="size-3.5" />Toma</span>
         <span v-if="busy" class="tabular" :class="paused ? 'text-warning' : 'text-[var(--color-voice-zenon)]'">
           {{ paused ? '⏸' : '●' }} {{ clock(state.recorded) }}
         </span>
@@ -167,11 +189,11 @@ watch(() => level.value.rms, (v) => {
           Grabar
           <template #trailing><UKbd value="R" /></template>
         </UButton>
-        <p v-if="!armed" class="text-[11px] text-score-faint">
-          Abre el micrófono primero, así ves tu nivel antes de comprometerte.
+        <p v-if="!armed" class="text-[12px] text-score-dim">
+          Se activa con la presentación y el micrófono abiertos.
         </p>
-        <p v-else class="text-[11px] text-score-faint">
-          Solo se graba tu voz; el video sale del texto compuesto al renderizar.
+        <p v-else class="text-[12px] text-score-dim">
+          Graba el párrafo elegido. Solo se graba tu voz; el video sale del texto al renderizar.
         </p>
       </div>
 

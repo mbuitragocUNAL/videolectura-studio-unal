@@ -105,7 +105,7 @@ watch(() => props.selected, async () => {
 
 <template>
   <div class="flex flex-col min-h-0 overflow-hidden">
-    <div class="shrink-0 flex items-baseline gap-2 text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2 px-1">
+    <div class="shrink-0 flex items-baseline gap-2 text-[11px] tracking-[0.12em] text-score-faint mb-2 px-1">
       <UIcon name="i-lucide-pilcrow" class="size-3" />
       <span>Párrafos</span>
       <span class="tabular text-score-dim">
@@ -113,11 +113,11 @@ watch(() => props.selected, async () => {
       </span>
       <span
         v-if="toRedo.length"
-        class="normal-case tracking-normal text-[10.5px] text-[var(--color-voice-zenon)]"
+        class="normal-case tracking-normal text-[12px] text-[var(--color-voice-zenon)]"
       >
         {{ toRedo.length }} turnos sin el nombre dicho
       </span>
-      <span class="ml-auto normal-case tracking-normal text-[10.5px]">
+      <span class="ml-auto normal-case tracking-normal text-[12px]">
         <b>Av Pág</b> / <b>Re Pág</b> para moverte · <b>R</b> graba el elegido
       </span>
     </div>
@@ -135,7 +135,7 @@ watch(() => props.selected, async () => {
         <!-- number and state: what is done, at a glance, down the whole list -->
         <div class="shrink-0 w-[52px] pt-[3px] flex items-start gap-1">
           <span
-            class="tabular text-[10px]"
+            class="tabular text-[11px]"
             :class="row.paragraph.index === selected ? 'text-signal' : 'text-score-faint'"
           >{{ row.paragraph.index + 1 }}</span>
           <UIcon
@@ -161,16 +161,17 @@ watch(() => props.selected, async () => {
         >
           <span
             v-if="row.quote"
-            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on"
+            class="inline-flex items-center gap-1 font-sans text-[11px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on"
             :style="{ background: studio.colourOf(row.quote.personaje) }"
-          >{{ studio.firedQuotes.value.has(row.quote.clip) ? '✓' : '▶ N' }} ·
+            :title="studio.firedQuotes.value.has(row.quote.clip) ? 'la cita ya sonó en esta toma' : 'pulsa N para que suene la cita'"
+          ><UIcon :name="studio.firedQuotes.value.has(row.quote.clip) ? 'i-lucide-check' : 'i-lucide-volume-2'" class="size-3" />{{ studio.firedQuotes.value.has(row.quote.clip) ? '' : 'N ·' }}
             {{ row.quote.personaje }}</span><span
             v-if="row.label && !row.saysName"
-            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle bg-[var(--color-voice-zenon)] text-score-on"
+            class="inline-block font-sans text-[11px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle bg-[var(--color-voice-zenon)] text-score-on"
           >di «{{ row.label }}.» y luego N</span><span
             v-for="name in row.fixed"
             :key="name"
-            class="inline-block font-sans text-[10px] font-semibold px-[6px] py-px rounded-[4px] mr-1.5 align-middle border border-[var(--color-voice-whitehead)] text-[var(--color-voice-whitehead)]"
+            class="inline-block font-sans text-[11px] font-semibold px-[6px] py-px rounded-[4px] mr-1.5 align-middle border border-[var(--color-voice-whitehead)] text-[var(--color-voice-whitehead)]"
             :title="`El video muestra ${name} fija a la derecha mientras se lee este párrafo (2.f)`"
           >{{ name }} fija</span>{{ row.paragraph.text }}
 
@@ -180,7 +181,7 @@ watch(() => props.selected, async () => {
                "no se puede regrabar". -->
           <span
             v-if="row.paragraph.index === selected && !row.tail"
-            class="mt-2 flex flex-wrap items-center gap-2 font-sans not-italic text-[11.5px]"
+            class="mt-2 flex flex-wrap items-center gap-2 font-sans not-italic text-[12px]"
             @click.stop
           >
             <template v-if="recording || paused">
@@ -192,10 +193,10 @@ watch(() => props.selected, async () => {
               </span>
             </template>
             <span v-else-if="!connected" class="text-score-dim">
-              Para grabar, pulsa <b>Abrir presentación</b>, arriba.
+              Para grabar, abre la presentación en el panel de grabación.
             </span>
             <span v-else-if="!armed" class="text-score-dim">
-              Para grabar, pulsa <b>Abrir el micrófono</b>.
+              Para grabar, abre el micrófono en el panel de grabación.
             </span>
             <template v-else>
               <UButton
@@ -217,15 +218,15 @@ watch(() => props.selected, async () => {
         <div class="shrink-0 w-[96px] flex items-start justify-end gap-1 pt-px">
           <span
             v-if="row.attempts > 1"
-            class="tabular text-[9.5px] text-score-faint"
+            class="tabular text-[11px] text-score-faint"
             :title="`${row.attempts} tomas de este párrafo; se usa la última`"
           >{{ row.attempts }}×</span>
           <span
             v-if="row.take?.clips"
-            class="tabular text-[9.5px] font-semibold text-[var(--color-voice-zenon)]"
+            class="tabular text-[11px] font-semibold text-[var(--color-voice-zenon)]"
             :title="`El micrófono saturó ${row.take.clips} ${row.take.clips === 1 ? 'vez' : 'veces'} en esta toma: suena rasgado y el render no lo puede quitar. Baja la entrada del micrófono y vuelve a grabarla.`"
           >satura</span>
-          <span v-if="row.take" class="tabular text-[10px] text-score-faint">
+          <span v-if="row.take" class="tabular text-[11px] text-score-faint">
             {{ clock(row.take.duration) }}
           </span>
           <UButton
@@ -280,7 +281,7 @@ watch(() => props.selected, async () => {
             class="flex-1 min-w-0 font-serif text-[15px] leading-[1.5] italic"
             :class="figureChosen(fig.figura) ? 'text-highlighted' : 'text-score-read'"
           >
-            <span class="not-italic font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on bg-[var(--color-voice-whitehead)] uppercase">{{ fig.nombre }}</span>
+            <span class="not-italic font-sans text-[11px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on bg-[var(--color-voice-whitehead)]">{{ fig.nombre }}</span>
             <template v-if="studio.figureTake(fig.figura)">
               Primera mención: grabada aparte, a pantalla completa con su pie, después del
               párrafo. Al volver, el render pone la flecha.
@@ -294,7 +295,7 @@ watch(() => props.selected, async () => {
           </p>
 
           <div class="shrink-0 w-[96px] flex items-start justify-end gap-1 pt-px">
-            <span v-if="studio.figureTake(fig.figura)" class="tabular text-[10px] text-score-faint">
+            <span v-if="studio.figureTake(fig.figura)" class="tabular text-[11px] text-score-faint">
               {{ clock(studio.figureTake(fig.figura)!.duration) }}
             </span>
             <UButton
@@ -324,7 +325,7 @@ watch(() => props.selected, async () => {
             <UIcon name="i-lucide-image" class="size-3 text-score-faint" />
           </div>
           <p class="flex-1 min-w-0 text-[12px] leading-[1.5] text-score-faint">
-            <span class="font-bold uppercase">{{ fig.nombre }}</span>
+            <span class="font-bold">{{ fig.nombre }}</span>
             otra vez: al terminar la frase que la nombra, sin pie,
             {{ studio.reading.value?.pantalla?.segundosFigura ?? 3 }} s, y flecha al volver.
             No se graba; la pone el render.

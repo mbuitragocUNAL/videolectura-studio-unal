@@ -479,7 +479,7 @@ export const useStudio = () => {
     takes, quotes, groups, sections, lines, paragraphs, paragraphAt, takeOfParagraph, takesOfParagraph, quoteTails,
     quoteOfParagraph, firedQuotes, figureEvents, figureTake, figureName,
     speakerLabel, saysTheName, turnsToRedo, nextToRecord,
-    keptSeconds, overBudget,
+    keptSeconds, overBudget, inUse,
     colourOf, quoteById, groupOfQuote, groupDuration, lineAt, positionAt,
   }
 }

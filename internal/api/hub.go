@@ -175,6 +175,7 @@ type readingEntry struct {
 	Course   string `json:"curso"` // ME, LP: readings preloaded from cursos/ are grouped by it
 	Note     string `json:"nota,omitempty"`
 	Prepared bool   `json:"preparada"`
+	Rendered bool   `json:"renderizada"` // estudio/output/final.mp4 exists
 	Active   bool   `json:"activa"`
 	Takes    int    `json:"tomas"`
 }
@@ -213,6 +214,8 @@ func (h *Hub) listReadings(w http.ResponseWriter, r *http.Request) {
 		}
 		_, err = os.Stat(filepath.Join(dir, "marcas.json"))
 		entry.Prepared = err == nil
+		_, err = os.Stat(filepath.Join(dir, "estudio", "output", "final.mp4"))
+		entry.Rendered = err == nil
 		takes, _ := filepath.Glob(filepath.Join(dir, "estudio", "takes", "take-*"))
 		entry.Takes = len(takes)
 		out = append(out, entry)

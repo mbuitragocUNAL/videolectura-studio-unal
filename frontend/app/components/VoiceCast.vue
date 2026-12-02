@@ -359,13 +359,13 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
       </div>
 
       <!-- Its clips -->
-      <div v-for="c in clipsOf(name)" :key="c.clip" class="flex items-center gap-1.5 text-[11.5px]">
+      <div v-for="c in clipsOf(name)" :key="c.clip" class="flex items-center gap-1.5 text-[12px]">
         <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: STATE_COLOUR[c.estado] }"
               :title="STATE_LABEL[c.estado]" />
         <span class="tabular text-score-dim w-5 shrink-0">{{ c.clip.slice(0, 2) }}</span>
         <span class="flex-1 min-w-0 truncate text-score-dim" :title="c.texto">{{ c.texto }}</span>
         <span v-if="busyClip(c.clip)" class="shrink-0"><UIcon name="i-lucide-loader-circle" class="size-3 animate-spin" /></span>
-        <span v-else-if="c.estado !== 'lista'" class="text-[10.5px] shrink-0" :style="{ color: STATE_COLOUR[c.estado] }">
+        <span v-else-if="c.estado !== 'lista'" class="text-[12px] shrink-0" :style="{ color: STATE_COLOUR[c.estado] }">
           {{ STATE_LABEL[c.estado] }}
         </span>
         <span v-else class="tabular text-score-faint shrink-0">{{ c.dur ? `${c.dur.toFixed(1)} s` : '' }}</span>
@@ -388,7 +388,7 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
     <!-- Generating -->
     <div v-if="state?.clips.length" class="flex flex-col gap-1.5">
       <div v-if="running && job?.tipo === 'generar'" class="flex flex-col gap-1">
-        <div class="flex items-center gap-2 text-[11.5px] text-score-dim">
+        <div class="flex items-center gap-2 text-[12px] text-score-dim">
           <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
           <span class="flex-1 truncate">{{ job.paso }}</span>
           <UButton size="xs" variant="ghost" color="error" @click="cancel">Cancelar</UButton>

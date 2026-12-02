@@ -10,9 +10,10 @@ sin usarse.
 ## Antes de empezar
 
 1. Abre la lectura en la consola (**Grabar** al prepararla, o desde **Lecturas**).
-2. Pulsa **Abrir presentación**: se abre otra ventana con solo el texto. Ponla
-   **maximizada**; es la ventana que se graba (solo para verte a ti mismo: el
-   video final lo dibuja el render).
+2. En el panel de grabación, a la derecha, pulsa **Abrir presentación**: se abre
+   otra ventana con solo el texto, la que vas a mirar mientras lees. El panel
+   marca cada paso de la preparación y deja activo solo el siguiente:
+   presentación, micrófono y Grabar.
 3. Pulsa **Abrir el micrófono** y elige el tuyo. Lee una frase fuerte: el
    medidor debe quedar en «holgado» o «al límite». Si dice **«satura: baja la
    entrada»**, baja el volumen de entrada del micrófono (Mac: Ajustes del

@@ -45,7 +45,7 @@ watch(current, async () => {
 
 <template>
   <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave overflow-hidden">
-    <div class="flex items-baseline gap-2 px-3 pt-2.5 pb-1.5 text-[9.5px] uppercase tracking-[0.12em] text-score-faint">
+    <div class="flex items-baseline gap-2 px-3 pt-2.5 pb-1.5 text-[11px] tracking-[0.12em] text-score-faint">
       <UIcon name="i-lucide-quote" class="size-3" />
       <span>Citas</span>
       <span class="tabular text-score-dim">{{ done }} de {{ rows.length }}</span>
@@ -65,16 +65,16 @@ watch(current, async () => {
         @click="row.paragraph >= 0 && emit('select', row.paragraph)"
       >
         <span
-          class="w-[18px] shrink-0 text-center text-[9px] font-bold rounded-[3px] text-score-on tabular"
+          class="w-[18px] shrink-0 text-center text-[11px] font-bold rounded-[3px] text-score-on tabular"
           :style="{ background: studio.colourOf(row.quote.personaje) }"
         >{{ row.quote.clip.slice(0, 2) }}</span>
 
         <span
-          class="flex-1 min-w-0 truncate text-[11.5px]"
+          class="flex-1 min-w-0 truncate text-[12px]"
           :class="current?.clip === row.quote.clip ? 'text-highlighted' : 'text-score-dim'"
         >{{ row.quote.personaje }}</span>
 
-        <span class="tabular text-[10px] text-score-faint shrink-0">
+        <span class="tabular text-[11px] text-score-faint shrink-0">
           ¶{{ row.paragraph + 1 }} · {{ row.quote.dur.toFixed(1) }}s
         </span>
 

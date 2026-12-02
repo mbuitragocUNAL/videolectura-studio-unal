@@ -556,7 +556,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <p class="text-[12px] text-score-dim mb-2">Elige el capítulo en el índice del libro, o escribe las páginas del PDF.</p>
           <div class="max-h-[220px] overflow-y-auto border border-score-grid rounded-[4px] mb-2">
             <button v-for="c in chapters" :key="`${c.titulo}${c.pagina}`"
-                    class="w-full text-left px-2.5 py-1 text-[12.5px] flex gap-2 hover:bg-score-stave"
+                    class="w-full text-left px-2.5 py-1 text-[13px] flex gap-2 hover:bg-score-stave"
                     :class="chosenChapter === c ? 'bg-score-stave text-highlighted' : 'text-score-dim'"
                     :style="{ paddingLeft: `${10 + (c.nivel - 1) * 14}px` }"
                     @click="chooseChapter(c)">
@@ -579,7 +579,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </p>
           <div class="flex flex-col gap-0.5 mb-2">
             <div v-for="s in analysis.secciones" :key="s.i" class="flex items-center gap-1 group">
-              <span class="flex-1 truncate text-[12.5px]"
+              <span class="flex-1 truncate text-[13px]"
                     :class="s.i >= analysis.desde && s.i <= analysis.hasta ? 'text-highlighted' : 'text-score-faint line-through'">
                 {{ s.t }}
               </span>
@@ -612,7 +612,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               <USwitch :model-value="!f.omitida" size="xs" @update:model-value="v => setFigure(f.nombre, 'omitir', v ? undefined : true)" />
             </div>
             <img v-if="crops[`${f.id}@${f.pagina}`]" :src="crops[`${f.id}@${f.pagina}`]" class="w-full rounded-[3px] mb-1.5 bg-white">
-            <div class="text-[11.5px] text-score-dim mb-1.5">
+            <div class="text-[12px] text-score-dim mb-1.5">
               <template v-if="f.encontrada">
                 p. {{ f.paginaImg && f.paginaImg !== f.pagina ? `${f.paginaImg}–${f.pagina}` : f.pagina }}{{ f.enLaTira ? '' : ', fuera del pasaje' }} ·
                 nombrada {{ f.menciones.length }} {{ f.menciones.length === 1 ? 'vez' : 'veces' }}
@@ -662,7 +662,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               <UButton size="xs" variant="ghost" icon="i-lucide-trash-2" @click="config.cita.splice(k, 1)" />
             </div>
             <UTextarea v-model="c.texto" :rows="2" autoresize size="xs" class="w-full" />
-            <label class="flex items-center gap-1.5 text-[11.5px] text-score-dim mt-1.5">
+            <label class="flex items-center gap-1.5 text-[12px] text-score-dim mt-1.5">
               <USwitch size="xs" :model-value="!!c.estilo_cita"
                        @update:model-value="(v: boolean) => c.estilo_cita = v || undefined" />
               Estilo de cita en pantalla (letra menor, sangría y versos, como en el libro)
@@ -670,7 +670,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             <div v-if="quoteError(k + 1)" class="text-[11px] text-[var(--ui-error)] mt-1">{{ quoteError(k + 1) }}</div>
           </div>
           <div v-if="analysis.candidatas.length" class="mb-2">
-            <div class="text-[11px] uppercase tracking-wider text-score-faint mb-1">Sugerencias</div>
+            <div class="text-[11px] text-score-faint mb-1">Sugerencias</div>
             <button v-for="c in analysis.candidatas" :key="c.i"
                     class="w-full text-left text-[12px] px-2 py-1 rounded-[4px] hover:bg-score-stave text-score-dim flex gap-2"
                     @click="addQuote(c.texto)">
@@ -735,7 +735,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 
       <!-- ================= the book ================= -->
       <main ref="right" class="flex-1 min-w-0 flex flex-col">
-        <div class="flex items-center gap-1 px-4 py-2 border-b border-score-grid text-[11px] uppercase tracking-wider">
+        <div class="flex items-center gap-1 px-4 py-2 border-b border-score-grid text-[11px]">
           <button v-for="v in (['paginas', 'texto'] as const)" :key="v"
                   class="px-3 py-1 rounded-[3px]"
                   :class="view === v ? 'bg-inverted text-inverted font-semibold' : 'text-score-dim hover:text-highlighted'"
@@ -749,7 +749,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </span>
         </div>
 
-        <div v-if="fixing" class="px-4 py-2 bg-[var(--ui-warning)]/15 text-[12.5px]">
+        <div v-if="fixing" class="px-4 py-2 bg-[var(--ui-warning)]/15 text-[13px]">
           <template v-if="view === 'texto'">
             Sombrea con el mouse el texto donde <b>{{ fixing }}</b> debe quedar fija a la derecha
             (el tramo se ajusta a las líneas que toque).
@@ -777,7 +777,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <div v-else class="max-w-[720px] font-serif text-[16px] leading-[1.6]" @mouseup="readSelection">
             <template v-for="l in lines" :key="l.i">
               <div v-if="l.i > 0 && l.pag !== lines[l.i - 1]?.pag"
-                   class="font-sans text-[10px] text-score-faint my-3 border-t border-score-grid pt-1">p. {{ l.pag }}</div>
+                   class="font-sans text-[11px] text-score-faint my-3 border-t border-score-grid pt-1">p. {{ l.pag }}</div>
               <div :data-i="l.i"
                    class="relative pl-3 cursor-pointer rounded-[2px] hover:bg-score-tint/[0.04]"
                    :class="[
@@ -798,7 +798,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </div>
         </div>
 
-        <div v-if="selection" class="px-4 py-2 border-t border-score-grid flex items-center gap-3 text-[12.5px]">
+        <div v-if="selection" class="px-4 py-2 border-t border-score-grid flex items-center gap-3 text-[13px]">
           <span class="truncate flex-1 text-score-dim">«{{ selection }}»</span>
           <UButton size="xs" icon="i-lucide-quote" @click="addQuote(selection); selection = ''">Agregar como cita</UButton>
         </div>
@@ -807,7 +807,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 
     <!-- what a line can be: start, end, the paragraph of a figure -->
     <div v-if="menu" ref="menuEl"
-         class="fixed z-50 bg-score-grid border border-score-edge rounded-[6px] shadow-2xl p-1 flex flex-col text-[12.5px] min-w-[220px]"
+         class="fixed z-50 bg-score-grid border border-score-edge rounded-[6px] shadow-2xl p-1 flex flex-col text-[13px] min-w-[220px]"
          :style="{ left: `${menu.x + 6}px`, top: `${menu.y + 6}px` }">
       <div class="px-2 py-1 text-[11px] text-score-dim truncate max-w-[300px]">«{{ menu.line.t }}»</div>
       <button class="menu-item" @click="startHere(menu.line)"><UIcon name="i-lucide-arrow-down-to-line" /> La lectura empieza aquí</button>
@@ -824,7 +824,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 <style scoped>
 .paso {
   display: flex; align-items: center; gap: 8px;
-  font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+  font-size: 11px; text-transform:; letter-spacing: .08em;
   color: var(--color-score-dim); font-weight: 600; margin-bottom: 8px;
 }
 .paso span {

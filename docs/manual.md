@@ -43,8 +43,8 @@ tienes que borrar la mala. Acompasar la voz a una tira en movimiento es
 lo que hacía esto difícil: obligaba a acertar a la primera durante media hora
 seguida, y cualquier tropiezo desalineaba todo lo que venía detrás.
 
-1. «Abrir presentación» y acomodar esa ventana **maximizada**: se graba con la
-   forma que tenga, y la entrega es 1080p 16:9. Ponte los audífonos: las citas
+1. «Abrir presentación» (en el panel de grabación) y acomodar esa ventana donde
+   la vayas a leer: ya no se graba, el video lo dibuja el render. Ponte los audífonos: las citas
    suenan por ellos y el micrófono no las capta, así que quedan como silencio
    limpio del largo exacto.
 2. La consola lista **los 79 párrafos** con una marca en los que ya están

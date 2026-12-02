@@ -27,7 +27,12 @@ const lastRender = ref<RenderJob | null>(null)
 async function loadRender() {
   try {
     const jobs = await $fetch<RenderJob[]>('/api/renders')
-    lastRender.value = jobs.length ? jobs[jobs.length - 1]! : null
+    lastRender.value = jobs[0] ?? null   // the server lists the newest first
+    if (!lastRender.value) {
+      // Jobs do not survive a restart; a video already on disk still counts.
+      const v = await $fetch<{ existe: boolean; duracion?: number }>('/api/video')
+      if (v.existe) lastRender.value = { state: 'done', progress: 1, duration: v.duracion }
+    }
   } catch { /* no renders yet, or no reading: the step just says so */ }
 }
 watch(() => route.query.scope, () => void loadRender())
@@ -223,64 +228,32 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div class="h-screen flex flex-col overflow-hidden">
-    <header
-      class="flex items-center gap-5 px-5 py-3 border-b border-score-grid bg-score-bg/90 backdrop-blur z-20"
-    >
-      <UButton to="/lecturas" variant="ghost" size="xs" icon="i-lucide-library" title="lecturas: cambiar, preparar o crear una" />
-      <div class="font-semibold shrink-0" :title="reading?.lectura?.video">ME01 · Lectura <span class="text-signal">{{ String(reading?.lectura?.numero ?? 7).padStart(2, '0') }}</span></div>
-      <div class="w-px h-5 bg-score-edge" />
+    <!-- The reading, its three steps, and what is happening right now. The
+         counters that used to sit here (montado, proyección, citas) now live in
+         the step they describe, and opening the presentation is part of the
+         recording setup, so the bar fits a laptop and folds on a tablet. -->
+    <header class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-b border-score-grid bg-score-bg z-20">
+      <UButton to="/lecturas" variant="ghost" size="xs" icon="i-lucide-library" aria-label="Lecturas" title="Lecturas: cambiar, preparar o crear una" />
+      <h1 class="text-[16px] font-semibold shrink-0" :title="reading?.lectura?.video">
+        {{ (reading?.lectura?.video ?? '').split(' Lectura')[0] || 'ME01' }} · Lectura
+        <span class="text-signal tabular">{{ String(reading?.lectura?.numero ?? 7).padStart(2, '0') }}</span>
+      </h1>
 
       <StepFlow :steps="steps" :current="scope" @select="v => (scope = v as Scope)" />
 
-      <HelpMenu pantalla="Grabar (consola)" :aviso="notice" />
-      <ThemeMenu />
-      <UButton
-        v-if="!connected"
-        color="neutral"
-        variant="subtle"
-        size="xs"
-        icon="i-lucide-external-link"
-        @click="transport.openPresenter()"
-      >Abrir presentación</UButton>
-      <UBadge v-else color="neutral" variant="subtle" size="sm" class="gap-1.5">
-        <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-voice-glaucon)]" />
-        presentación enlazada
-      </UBadge>
-
-      <div class="ml-auto flex items-baseline gap-5 text-right shrink-0">
-        <div v-if="countdown !== null">
-          <div class="text-[19px] font-medium tabular text-[var(--color-voice-zenon)]">
-            {{ countdown === 0 ? '●' : countdown }}
-          </div>
-          <div class="text-[9px] uppercase tracking-[0.12em] text-score-faint">
-            {{ countdown === 0 ? 'grabando' : 'prepárate' }}
-          </div>
+      <div class="ml-auto flex items-center gap-3 shrink-0">
+        <div v-if="countdown !== null" class="flex items-baseline gap-2" role="status">
+          <span class="text-[20px] font-medium tabular text-[var(--color-voice-zenon)]">{{ countdown === 0 ? '●' : countdown }}</span>
+          <span class="text-[12px] text-score-dim">{{ countdown === 0 ? 'grabando' : 'prepárate' }}</span>
         </div>
-        <div v-else-if="busy">
-          <div
-            class="text-[19px] font-medium tabular"
-            :class="paused ? 'text-warning' : 'text-[var(--color-voice-zenon)]'"
-          >{{ paused ? '⏸' : '●' }} {{ clock(state.recorded) }}</div>
-          <div class="text-[9px] uppercase tracking-[0.12em] text-score-faint">
-            {{ paused ? 'en pausa' : 'grabando' }}
-          </div>
+        <div v-else-if="busy" class="flex items-baseline gap-2" role="status">
+          <span class="text-[20px] font-medium tabular" :class="paused ? 'text-warning' : 'text-[var(--color-voice-zenon)]'">
+            {{ paused ? '⏸' : '●' }} {{ clock(state.recorded) }}
+          </span>
+          <span class="text-[12px] text-score-dim">{{ paused ? 'en pausa' : 'grabando' }}</span>
         </div>
-        <div>
-          <div class="text-[19px] font-medium tabular">{{ clock(keptSeconds) }}</div>
-          <div class="text-[9px] uppercase tracking-[0.12em] text-score-faint">montado</div>
-        </div>
-        <div>
-          <div class="text-[19px] font-medium tabular" :class="overBudget ? 'text-warning' : ''">
-            {{ clock(projected) }}
-          </div>
-          <div class="text-[9px] uppercase tracking-[0.12em] text-score-faint">proyección</div>
-        </div>
-        <div>
-          <div class="text-[19px] font-medium tabular">
-            {{ studio.firedQuotes.value.size }}/{{ quotes.length }}
-          </div>
-          <div class="text-[9px] uppercase tracking-[0.12em] text-score-faint">citas</div>
-        </div>
+        <HelpMenu pantalla="Grabar (consola)" :aviso="notice" />
+        <ThemeMenu />
       </div>
     </header>
 
@@ -293,7 +266,7 @@ function onKey(e: KeyboardEvent) {
       class="mx-5 mt-4"
     />
     <UAlert
-      v-else-if="notice && notice.trim()"
+      v-else-if="scope === 'lectura' && notice && notice.trim()"
       color="neutral"
       variant="subtle"
       :title="notice"
@@ -302,7 +275,7 @@ function onKey(e: KeyboardEvent) {
       @update:open="notice = null"
     />
 
-    <section class="px-5 pt-4">
+    <section v-if="scope !== 'render'" class="px-5 pt-4">
       <ScoreSystem
         :head="state.f"
         :seconds="projected"
@@ -316,7 +289,7 @@ function onKey(e: KeyboardEvent) {
          the 328 px it costs are 328 px of waveform, which is precision. -->
     <section
       class="grid gap-5 px-5 pt-4 pb-5 flex-1 min-h-0"
-      :class="scope === 'montaje' ? 'grid-cols-1' : 'grid-cols-[1fr_328px]'"
+      :class="scope === 'lectura' ? 'grid-cols-[1fr_328px]' : 'grid-cols-1'"
     >
       <ParagraphScript
         v-if="scope === 'lectura'"
@@ -327,89 +300,60 @@ function onKey(e: KeyboardEvent) {
       <MontageScope v-else-if="scope === 'montaje'" />
       <RenderScope v-else />
 
-      <aside v-if="scope !== 'montaje'" class="flex flex-col gap-3 min-w-0 overflow-auto">
+      <aside v-if="scope === 'lectura'" class="flex flex-col gap-3 min-w-0 overflow-auto">
         <QuotePicker @select="goToParagraph" />
 
         <RecordPanel />
 
-        <div class="shrink-0 grid grid-cols-2 gap-1.5">
-          <UButton
-            block
-            class="col-span-2 font-semibold"
-            :class="upcoming && !playing && '!text-score-on'"
-            :style="upcoming && !playing ? { background: studio.colourOf(upcoming.personaje) } : undefined"
-            :color="playing ? 'neutral' : undefined"
-            :variant="playing ? 'subtle' : 'solid'"
-            :icon="playing ? 'i-lucide-square' : 'i-lucide-volume-2'"
-            :disabled="!upcoming || !connected"
-            @click="playing ? transport.stopChain() : transport.playNext()"
-          >
-            {{ playing ? 'Cortar la cita' : 'Sonar la cita' }}
-            <template #trailing><UKbd :value="playing ? 'Esc' : 'N'" /></template>
-          </UButton>
+        <UButton
+          v-if="upcoming || playing"
+          block
+          class="shrink-0 font-semibold"
+          :class="upcoming && !playing && '!text-score-on'"
+          :style="upcoming && !playing ? { background: studio.colourOf(upcoming.personaje) } : undefined"
+          :color="playing ? 'neutral' : undefined"
+          :variant="playing ? 'subtle' : 'solid'"
+          :icon="playing ? 'i-lucide-square' : 'i-lucide-volume-2'"
+          :disabled="!connected"
+          @click="playing ? transport.stopChain() : transport.playNext()"
+        >
+          {{ playing ? 'Cortar la cita' : `Sonar la cita de ${upcoming?.personaje ?? ''}` }}
+          <template #trailing><UKbd :value="playing ? 'Esc' : 'N'" /></template>
+        </UButton>
 
-          <!-- A take is one paragraph, so moving between them is a first-class
-               control and not something buried in the keyboard. -->
-          <UButton
-            variant="subtle"
-            block
-            icon="i-lucide-chevron-up"
-            :disabled="!connected || !studio.paragraphs.value.length"
-            @click="stepParagraph(-1)"
-          >Párrafo<template #trailing><UKbd value="Re Pág" /></template></UButton>
-
-          <UButton
-            variant="subtle"
-            block
-            icon="i-lucide-chevron-down"
-            :disabled="!connected || !studio.paragraphs.value.length"
-            @click="stepParagraph(1)"
-          >Párrafo<template #trailing><UKbd value="Av Pág" /></template></UButton>
-
-          <UButton
-            variant="subtle"
-            block
-            icon="i-lucide-rotate-ccw"
-            :disabled="!connected"
-            @click="transport.replayPrevious()"
-          >Repetir la cita<template #trailing><UKbd value="P" /></template></UButton>
-
-          <UButton
-            variant="subtle"
-            block
-            :icon="state.running ? 'i-lucide-pause' : 'i-lucide-play'"
-            :disabled="!connected"
-            @click="transport.toggleRun()"
-          >{{ state.running ? 'Pausar' : 'Correr' }}<template #trailing><UKbd value="espacio" /></template></UButton>
-
-          <UButton
-            variant="subtle"
-            block
-            icon="i-lucide-image"
-            :color="state.plate ? 'primary' : 'neutral'"
-            :disabled="!connected"
-            @click="transport.togglePlate()"
-          >Lámina<template #trailing><UKbd value="L" /></template></UButton>
-
-          <UButton
-            variant="subtle"
-            block
-            icon="i-lucide-arrow-right"
-            :disabled="!connected"
-            @click="transport.putArrow(0.4)"
-          >Flecha<template #trailing><UKbd value="A" /></template></UButton>
+        <!-- The rest of the transport, quieter than Grabar: you use the keys
+             for these far more than the buttons, so each says its key. -->
+        <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave p-3">
+          <div class="text-[12px] text-score-dim mb-2">Más controles (también con el teclado)</div>
+          <div class="grid grid-cols-2 gap-1">
+            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-up" :disabled="!connected || !studio.paragraphs.value.length" @click="stepParagraph(-1)">
+              Anterior<template #trailing><UKbd value="Re Pág" /></template>
+            </UButton>
+            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-down" :disabled="!connected || !studio.paragraphs.value.length" @click="stepParagraph(1)">
+              Siguiente<template #trailing><UKbd value="Av Pág" /></template>
+            </UButton>
+            <UButton variant="ghost" size="xs" :icon="state.running ? 'i-lucide-pause' : 'i-lucide-play'" :disabled="!connected" @click="transport.toggleRun()">
+              {{ state.running ? 'Detener' : 'Correr' }}<template #trailing><UKbd value="espacio" /></template>
+            </UButton>
+            <UButton variant="ghost" size="xs" icon="i-lucide-rotate-ccw" :disabled="!connected" @click="transport.replayPrevious()">
+              Repetir cita<template #trailing><UKbd value="P" /></template>
+            </UButton>
+            <UButton variant="ghost" size="xs" icon="i-lucide-image" :color="state.plate ? 'primary' : 'neutral'" :disabled="!connected" @click="transport.togglePlate()">
+              Lámina<template #trailing><UKbd value="L" /></template>
+            </UButton>
+            <UButton variant="ghost" size="xs" icon="i-lucide-arrow-right" :disabled="!connected" @click="transport.putArrow(0.4)">
+              Flecha<template #trailing><UKbd value="A" /></template>
+            </UButton>
+          </div>
         </div>
 
         <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave p-3">
-          <div class="flex items-center gap-1.5 text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
-            <UIcon name="i-lucide-list" class="size-3" />
-            Ir a una sección
-          </div>
+          <div class="text-[12px] text-score-dim mb-2">Ir a una sección</div>
           <div class="grid gap-1">
             <button
               v-for="(s, i) in studio.sections.value"
               :key="s.linea"
-              class="flex items-center gap-1.5 text-left text-[11.5px] px-2 py-1 rounded-[4px] transition-colors"
+              class="flex items-center gap-1.5 text-left text-[12px] px-2 py-1 rounded-[4px] transition-colors"
               :class="state.f >= s.f && state.f < (studio.sections.value[i + 1]?.f ?? 1)
                 ? 'bg-score-tint/[0.06] text-highlighted'
                 : 'text-score-dim hover:bg-score-tint/[0.03] hover:text-highlighted'"
@@ -427,8 +371,8 @@ function onKey(e: KeyboardEvent) {
         </div>
 
         <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave p-3">
-          <div class="flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
-            <span class="flex items-center gap-1.5"><UIcon name="i-lucide-gauge" class="size-3" />Velocidad</span>
+          <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
+            <span>Velocidad del texto</span>
             <span class="tabular">{{ state.speed }} px/s</span>
           </div>
           <USlider
@@ -445,9 +389,6 @@ function onKey(e: KeyboardEvent) {
           </p>
         </div>
 
-        <div class="mt-auto text-[11px] text-score-faint">
-          {{ takes.length }} tomas · {{ reading?.paginas ?? 0 }} páginas
-        </div>
       </aside>
     </section>
   </div>

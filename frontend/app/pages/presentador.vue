@@ -564,7 +564,10 @@ onMounted(async () => {
     </div>
 
     <!-- The only other non-page pixel the rules allow. -->
-    <div v-if="arrowAt !== null" class="arrow" :style="{ top: `calc(${arrowAt * 100}% - 18px)` }">➤</div>
+    <!-- Drawn, not a ➤ character: a glyph changes with each computer's fonts. -->
+    <svg v-if="arrowAt !== null" class="arrow" viewBox="0 0 24 24" aria-hidden="true" :style="{ top: `calc(${arrowAt * 100}% - 18px)` }">
+      <path d="M3 4 L21 12 L3 20 L7 12 Z" />
+    </svg>
 
     <!-- The pre-roll count. It is gone before the recorder starts, so no frame
          of the take ever carries it. -->
@@ -598,11 +601,14 @@ onMounted(async () => {
 .arrow {
   position: fixed;
   left: 2vw;
-  font-size: 2.4vw;
-  line-height: 1;
-  color: #c0392b;
+  width: 2.4vw;
+  height: 2.4vw;
+  fill: #c0392b;
+  /* a white edge so it reads on the page's text */
+  stroke: #fff;
+  stroke-width: 2;
+  paint-order: stroke;
   pointer-events: none;
-  text-shadow: 0 0 6px #fff, 0 0 6px #fff;
 }
 
 .countdown {

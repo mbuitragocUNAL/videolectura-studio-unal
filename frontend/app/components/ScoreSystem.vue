@@ -219,7 +219,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
          where anybody wants to start a take. -->
     <div
       v-if="hoveredLine && hovering !== null"
-      class="absolute -top-[15px] z-20 pointer-events-none flex items-baseline gap-1.5 text-[10px] whitespace-nowrap"
+      class="absolute -top-[15px] z-20 pointer-events-none flex items-baseline gap-1.5 text-[11px] whitespace-nowrap"
       :style="{
         left: `calc(104px + ${at(hovering) / 100} * (100% - 104px))`,
         transform: at(hovering) > 75 ? 'translateX(-100%)' : 'none',
@@ -231,7 +231,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
 
     <div
       v-if="zoomed"
-      class="absolute -top-[15px] right-0 z-20 flex items-center gap-2 text-[10px] text-score-faint"
+      class="absolute -top-[15px] right-0 z-20 flex items-center gap-2 text-[11px] text-score-faint"
     >
       <span class="tabular">{{ (span * 100).toFixed(1) }}% de la tira</span>
       <button class="text-score-dim hover:text-highlighted underline underline-offset-2" @click="fit()">
@@ -244,7 +244,6 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
     <div
       v-if="at(head) >= 0 && at(head) <= 100"
       class="absolute top-0 bottom-0 w-px bg-signal z-10 pointer-events-none"
-      style="box-shadow: 0 0 12px rgba(245, 247, 73, .55)"
       :style="{ left: `calc(104px + ${at(head) / 100} * (100% - 104px))` }"
     >
       <div
@@ -265,7 +264,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
         <template v-for="m in ruler" :key="m.f">
           <div class="absolute top-[7px] bottom-0 w-px bg-score-faint" :style="{ left: `${at(m.f)}%` }" />
           <div
-            class="absolute top-0 -translate-x-1/2 text-[9px] text-score-faint tabular"
+            class="absolute top-0 -translate-x-1/2 text-[11px] text-score-faint tabular"
             :style="{ left: `${at(m.f)}%` }"
           >{{ m.label }}</div>
         </template>
@@ -276,7 +275,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       <div
         v-for="s in sectionSpans"
         :key="s.linea"
-        class="absolute top-[3px] bottom-[3px] border-l-2 pl-[7px] flex items-center overflow-hidden whitespace-nowrap text-[10.5px]"
+        class="absolute top-[3px] bottom-[3px] border-l-2 pl-[7px] flex items-center overflow-hidden whitespace-nowrap text-[12px]"
         :class="head >= s.f && head < s.end
           ? 'border-signal text-highlighted bg-signal/5'
           : 'border-score-edge text-score-dim'"
@@ -301,13 +300,12 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       >
         <span
           v-if="widthOf(b.to - b.from) > 4"
-          class="absolute left-1.5 top-1 text-[9px] tabular text-score-dim bg-score-bg/70 px-1 rounded-[2px] max-w-[calc(100%-12px)] truncate"
+          class="absolute left-1.5 top-1 text-[11px] tabular text-score-dim bg-score-bg/70 px-1 rounded-[2px] max-w-[calc(100%-12px)] truncate"
         >{{ b.take.label || `t${b.take.id}` }}</span>
         <div
           v-for="(c, i) in b.cuts"
           :key="i"
-          class="absolute top-0 bottom-0 border-x border-[var(--color-voice-zenon)]"
-          style="background: repeating-linear-gradient(45deg, rgba(255,84,112,.2) 0 4px, transparent 4px 8px)"
+          class="absolute top-0 bottom-0 border-x border-[var(--color-voice-zenon)] corte-trama"
           :style="{ left: `${c.left}%`, width: `${c.width}%` }"
         />
       </div>
@@ -326,7 +324,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       <div
         v-for="b in quoteBlocks"
         :key="b.quote.clip"
-        class="absolute top-[5px] bottom-[5px] rounded-[2px] flex items-center px-1.5 text-[9.5px] font-semibold tabular text-score-on overflow-hidden whitespace-nowrap"
+        class="absolute top-[5px] bottom-[5px] rounded-[2px] flex items-center px-1.5 text-[11px] font-semibold tabular text-score-on overflow-hidden whitespace-nowrap"
         :style="{
           left: `${at(b.from)}%`,
           width: `${leastWidth(b.to - b.from)}%`,

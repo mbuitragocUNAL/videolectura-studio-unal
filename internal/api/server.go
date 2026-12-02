@@ -154,6 +154,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/renders/{id}", s.getRender)
 	mux.HandleFunc("GET /api/renders/{id}/events", s.renderEvents)
 	mux.HandleFunc("GET /api/renders/{id}/output", s.getRenderOutput)
+	mux.HandleFunc("GET /api/video", s.getLastVideo)
+	mux.HandleFunc("GET /api/video/final.mp4", s.getLastVideoFile)
 
 	// The reading's own assets: page images and the synthesised quotes.
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/",
@@ -837,6 +839,32 @@ func (s *Server) getRenderOutput(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="final.mp4"`)
 	http.ServeFile(w, r, snap.Output)
+}
+
+// getLastVideo says whether this reading already has a rendered video on disk.
+// Render jobs live in memory and are gone after a restart; the file is not, and
+// the render step should still show it and offer it for download.
+func (s *Server) getLastVideo(w http.ResponseWriter, r *http.Request) {
+	path := filepath.Join(s.cfg.DataDir, "output", "final.mp4")
+	info, err := os.Stat(path)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"existe": false})
+		return
+	}
+	duration, _ := render.ProbeDuration(path)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"existe": true, "modificado": info.ModTime(), "bytes": info.Size(), "duracion": duration,
+	})
+}
+
+func (s *Server) getLastVideoFile(w http.ResponseWriter, r *http.Request) {
+	path := filepath.Join(s.cfg.DataDir, "output", "final.mp4")
+	if _, err := os.Stat(path); err != nil {
+		writeError(w, http.StatusNotFound, errNotFound)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="final.mp4"`)
+	http.ServeFile(w, r, path)
 }
 
 /* ---------- helpers ---------- */

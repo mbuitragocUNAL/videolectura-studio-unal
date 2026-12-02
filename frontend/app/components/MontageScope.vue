@@ -359,12 +359,12 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
             />
             <div class="flex-1 min-w-0 rounded-[3px] border border-score-grid bg-score-stave px-3 py-2 flex flex-col justify-center">
               <template v-if="context">
-                <p class="text-[10.5px] text-score-faint truncate">{{ context.previous.trim() || '·' }}</p>
+                <p class="text-[12px] text-score-faint truncate">{{ context.previous.trim() || '·' }}</p>
                 <p class="text-[13px] text-highlighted leading-snug my-0.5">
-                  <span class="text-signal tabular text-[10px] mr-2">{{ context.here.n }}</span>
+                  <span class="text-signal tabular text-[11px] mr-2">{{ context.here.n }}</span>
                   {{ context.here.t.trim() || '—' }}
                 </p>
-                <p class="text-[10.5px] text-score-faint truncate">{{ context.next.trim() || '·' }}</p>
+                <p class="text-[12px] text-score-faint truncate">{{ context.next.trim() || '·' }}</p>
               </template>
               <p v-else class="text-[11px] text-score-faint">
                 Esta toma no guardó la traza del scroll, así que no puedo decirte
@@ -505,7 +505,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
         <!-- proposals and cuts -->
         <div class="flex flex-col gap-2.5 min-h-0 overflow-auto">
           <div class="rounded-lg border border-score-grid bg-score-stave p-2.5">
-            <div class="flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
+            <div class="flex items-center justify-between text-[11px] tracking-[0.12em] text-score-faint mb-2">
               <span class="flex items-center gap-1.5">
                 <UIcon name="i-lucide-wand-sparkles" class="size-3" />Propuestas
               </span>
@@ -530,14 +530,14 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
                     class="w-1.5 h-1.5 rounded-full shrink-0"
                     :style="{ background: p.kind === 'retake' ? 'var(--color-voice-socrates)' : 'var(--color-score-dim)' }"
                   />
-                  <span class="text-[11.5px] text-highlighted">
+                  <span class="text-[12px] text-highlighted">
                     {{ p.kind === 'retake' ? 'relectura' : 'silencio' }}
                   </span>
-                  <span class="ml-auto tabular text-[10.5px] text-score-dim">
+                  <span class="ml-auto tabular text-[12px] text-score-dim">
                     −{{ (p.to - p.from).toFixed(1) }} s
                   </span>
                 </div>
-                <div class="text-[10px] text-score-faint mt-0.5 tabular">
+                <div class="text-[11px] text-score-faint mt-0.5 tabular">
                   {{ clock(p.from) }} → {{ clock(p.to) }}
                 </div>
               </button>
@@ -564,7 +564,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
           </div>
 
           <div class="rounded-lg border border-score-grid bg-score-stave p-2.5">
-            <div class="flex items-center justify-between text-[9.5px] uppercase tracking-[0.12em] text-score-faint mb-2">
+            <div class="flex items-center justify-between text-[11px] tracking-[0.12em] text-score-faint mb-2">
               <span class="flex items-center gap-1.5">
                 <UIcon name="i-lucide-scissors" class="size-3" />Cortes
               </span>
@@ -582,7 +582,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
                 class="group flex items-center gap-1.5 rounded-[4px] px-2 py-1 hover:bg-score-tint/[0.04]"
               >
                 <button
-                  class="flex-1 text-left tabular text-[10.5px] text-score-dim hover:text-highlighted"
+                  class="flex-1 text-left tabular text-[12px] text-score-dim hover:text-highlighted"
                   @click="editor.zoomToSpan(c); seek(Math.max(0, c.from - 0.5))"
                 >
                   {{ clock(c.from) }} → {{ clock(c.to) }}
@@ -600,7 +600,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
             </div>
 
             <div class="flex items-baseline justify-between mt-2 pt-2 border-t border-score-grid">
-              <span class="text-[10px] uppercase tracking-[0.1em] text-score-faint">Neto</span>
+              <span class="text-[11px] tracking-[0.1em] text-score-faint">Neto</span>
               <span class="tabular text-[13px] text-highlighted">{{ clock(editor.kept.value) }}</span>
             </div>
           </div>
