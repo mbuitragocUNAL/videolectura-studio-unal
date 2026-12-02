@@ -225,6 +225,64 @@ const lineState = computed(() => {
   return map
 })
 
+/* ---------- figures in the text view, at a glance ---------- */
+
+// «Figura 26», «Lámina FF», «las Láminas VV y WW»: what lector.py counts as a mention.
+const MENCION = /\b(Figuras?|Fig\.|Láminas?|Tablas?)\s+((?:\d+|[A-Z]{1,3})\b(?:\s*(?:,|y|e)\s*(?:\d+|[A-Z]{1,3})\b)*)/g
+// «FIGURA 31. Harold Kroto…»: the first line of a caption.
+const PIE_INICIO = /^\s*(FIGURAS?|Figuras?|FIG\.|Fig\.|LÁMINAS?|Láminas?|LAMINAS?|TABLAS?|Tablas?)\s+(\d+|[A-Z]{1,3})\b/
+
+/** «Figura», «LÁMINAS», «Fig.» → the figure's name as the analysis has it. */
+function figureNamed(word: string, ident: string) {
+  const w = word.toLowerCase().replace(/s$/, '')
+  const palabra = w.startsWith('fig') ? 'Figura' : w.startsWith('l') ? 'Lámina' : 'Tabla'
+  return figureByName.value.get(`${palabra} ${ident}`)
+}
+
+/** A line's text cut where it names a figure, each mention with its figure's colour. */
+function textSegments(t: string): { t: string; color?: string; nombre?: string }[] {
+  const out: { t: string; color?: string; nombre?: string }[] = []
+  let last = 0
+  for (const m of t.matchAll(MENCION)) {
+    const f = figureNamed(m[1]!, m[2]!.match(/\d+|[A-Z]{1,3}/)?.[0] ?? '')
+    if (!f) continue
+    out.push({ t: t.slice(last, m.index) })
+    out.push({ t: m[0], color: figureColour(f.id), nombre: f.nombre })
+    last = m.index! + m[0].length
+  }
+  out.push({ t: t.slice(last) })
+  return out
+}
+
+/** Caption lines: which figure each belongs to, and whether it is the first line. */
+const captionOf = computed(() => {
+  const map = new Map<number, { nombre: string; color: string; first: boolean }>()
+  let current: { nombre: string; color: string } | null = null
+  for (const l of lines.value) {
+    if (l.tipo !== 'pie') { current = null; continue }
+    const m = l.t.match(PIE_INICIO)
+    const f = m ? figureNamed(m[1]!, m[2]!) : null
+    if (f) {
+      current = { nombre: f.nombre, color: figureColour(f.id) }
+      map.set(l.i, { ...current, first: true })
+    } else if (current) {
+      map.set(l.i, { ...current, first: false })
+    }
+  }
+  return map
+})
+
+/** Where a figure starts being fixed on the right (2.f), to name it there. */
+const fixedStarts = computed(() => {
+  const map = new Map<number, { nombre: string; color: string }[]>()
+  for (const p of analysis.value?.persistencias ?? []) {
+    const f = figureById.value.get(p.figura)
+    if (!f) continue
+    map.set(p.desde, [...(map.get(p.desde) ?? []), { nombre: f.nombre, color: figureColour(f.id) }])
+  }
+  return map
+})
+
 function pageLines(page: number): PageLine[] {
   const a = analysis.value
   if (!a) return []
@@ -852,7 +910,11 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <span class="flex items-center gap-3 text-[12px] text-score-dim">
             <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#2ba36b]" />empieza</span>
             <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#d9364f]" />termina</span>
-            <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#4fb0ff]/50" />nombra una figura</span>
+            <span v-if="view === 'paginas'" class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#4fb0ff]/50" />nombra una figura</span>
+            <span v-else class="flex items-center gap-1">
+              <span class="flex"><span class="size-2.5 rounded-l-[2px] bg-[#4fb0ff]" /><span class="size-2.5 bg-[#ff9f45]" /><span class="size-2.5 rounded-r-[2px] bg-[#45d98a]" /></span>
+              figuras, cada una en su color
+            </span>
             <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#ff9f45]/60" />cita</span>
             <span>· clic en una línea para más</span>
           </span>
@@ -896,16 +958,38 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
                    :class="[
                      analysis && (l.i < analysis.desde || l.i > analysis.hasta) ? 'text-score-faint' : 'text-toned',
                      l.tipo === 'titulo' && 'font-semibold text-highlighted mt-3',
-                     l.tipo === 'pie' && 'italic text-[13px] text-score-dim',
+                     l.tipo === 'pie' && 'italic text-[14px] text-score-dim pr-2',
                      l.i === analysis?.desde && 'ring-1 ring-[#2ba36b]',
                      l.i === analysis?.hasta && 'ring-1 ring-[#d9364f]',
-                     lineState.get(l.i)?.mencion && 'bg-[#4fb0ff]/10',
                      lineState.get(l.i)?.cita && 'bg-[#ff9f45]/15',
                    ]"
+                   :style="captionOf.get(l.i) ? { background: `color-mix(in srgb, ${captionOf.get(l.i)!.color} 12%, transparent)` } : undefined"
                    @mouseup="(e: MouseEvent) => onTextLine(l, e)">
                 <span v-if="lineState.get(l.i)?.fija" class="absolute left-0 top-0 bottom-0 w-[3px]"
                       :style="{ background: lineState.get(l.i)?.fija }" />
-                {{ l.t }}
+                <!-- Where a figure starts being fixed on the right: named, in its colour. -->
+                <span
+                  v-for="fx in fixedStarts.get(l.i) ?? []"
+                  :key="fx.nombre"
+                  class="not-italic font-sans text-[11px] font-semibold mr-1.5 px-1.5 py-px rounded-[3px] align-middle border"
+                  :style="{ borderColor: fx.color, color: 'var(--ui-text-highlighted)' }"
+                >{{ fx.nombre }} fija a la derecha</span>
+                <!-- The first line of a caption says whose caption it is. -->
+                <span
+                  v-if="captionOf.get(l.i)?.first"
+                  class="not-italic font-sans text-[11px] font-semibold mr-1.5 px-1.5 py-px rounded-[3px] align-middle text-score-on"
+                  :style="{ background: captionOf.get(l.i)!.color }"
+                >pie de la {{ captionOf.get(l.i)!.nombre }}</span>
+                <!-- Each mention of a figure, marked in the figure's colour. -->
+                <template v-for="(seg, n) in textSegments(l.t)" :key="n">
+                  <mark
+                    v-if="seg.color"
+                    class="text-highlighted font-semibold rounded-[2px] px-0.5"
+                    :style="{ background: `color-mix(in srgb, ${seg.color} 24%, transparent)`, borderBottom: `2px solid ${seg.color}` }"
+                    :title="`${seg.nombre}: ver su tarjeta en el paso 4`"
+                  >{{ seg.t }}</mark>
+                  <template v-else>{{ seg.t }}</template>
+                </template>
               </div>
             </template>
           </div>
