@@ -43,12 +43,14 @@ type Take struct {
 	Plate bool `json:"plate"`
 	// Figure names which figure a plate take shows, for readings with more
 	// than one. Empty for lectura 07's single lámina.
-	Figure     string       `json:"figure,omitempty"`
-	Cues       []Cue        `json:"cues"`
-	Cuts       []Cut        `json:"cuts"`
-	Levels     []Level      `json:"levels,omitempty"`
-	Trace      []TracePoint `json:"trace,omitempty"`
-	RecordedAt time.Time    `json:"recordedAt"`
+	Figure string       `json:"figure,omitempty"`
+	Cues   []Cue        `json:"cues"`
+	Cuts   []Cut        `json:"cuts"`
+	Levels []Level      `json:"levels,omitempty"`
+	Trace  []TracePoint `json:"trace,omitempty"`
+	// Clips counts the moments the microphone hit full scale while recording.
+	Clips      int       `json:"clips,omitempty"`
+	RecordedAt time.Time `json:"recordedAt"`
 }
 
 // Cue marks the instant a quote was fired inside a take.

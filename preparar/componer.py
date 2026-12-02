@@ -31,7 +31,7 @@ from pathlib import Path
 import pymupdf
 
 ANCHO, ALTO = 1920, 1080   # el video
-MARGEN = 60                # a izquierda y derecha: el texto ocupa ~94 % del ancho
+MARGEN = 120               # a izquierda y derecha, por defecto ([pantalla] margen): el texto ocupa ~88 % del ancho
 HUECO_FIGURA = 44          # entre la columna angosta y la figura
 PAGINA_PT = 14000          # alto de cada página de composición (límite de PDF: 14 400)
 
@@ -179,19 +179,31 @@ def _unir(ls) -> str:
     return cuerpo
 
 
-def _bloque(ls, x0_texto, centro) -> str:
-    """Un bloque de texto con la sangría, el margen y el centrado que tenía en la página."""
+# Una cita en bloque (el libro la pone más pequeña y entrada): en el video se
+# nota menos que en la página, así que se entra más y se separa del texto.
+CITA_MENOR = 0.93          # más pequeña que esto respecto al cuerpo: es una cita
+CITA_IZQ, CITA_DER = 18.0, 24.0   # puntos de más a la izquierda, y a la derecha
+
+
+def _bloque(ls, x0_texto, centro, cita: dict | None = None) -> str:
+    """Un bloque de texto con la sangría, el margen y el centrado que tenía en
+    la página; si es una cita en bloque, a su tamaño y más entrada."""
     primera, resto = ls[0], ls[1:]
     cuerpo = _unir(ls)
-    if not resto and abs((primera.x0 + primera.x1) / 2 - centro) < 14 and primera.x0 > x0_texto + 24:
+    if not cita and not resto and abs((primera.x0 + primera.x1) / 2 - centro) < 14 and primera.x0 > x0_texto + 24:
         return f'<p class="centro">{cuerpo}</p>'
     cuerpo_x = min(l.x0 for l in resto) if resto else x0_texto
     margen = max(0.0, cuerpo_x - x0_texto)
     sangria = primera.x0 - cuerpo_x
-    return f'<p style="margin-left: {margen:.1f}pt; text-indent: {sangria:.1f}pt">{cuerpo}</p>'
+    estilo = f"margin-left: {margen + (CITA_IZQ if cita else 0):.1f}pt; text-indent: {sangria:.1f}pt"
+    if cita:
+        estilo += (f"; margin-right: {CITA_DER:.1f}pt; font-size: {cita['tam']:.1f}pt; "
+                   f"line-height: {cita['interlinea']:.1f}pt; margin-top: {cita['antes']:.1f}pt; "
+                   f"margin-bottom: {cita['despues']:.1f}pt")
+    return f'<p style="{estilo}">{cuerpo}</p>'
 
 
-def _parrafos(lineas, abre, x0_texto, x1_texto):
+def _parrafos(lineas, abre, x0_texto, x1_texto, cuerpo_pt: float = 0.0, interlinea: float = 0.0):
     """Los párrafos como los ve el estudio (marcas.json), con su HTML.
 
     Cada párrafo empieza donde marcas.json pone la sangría; los pies de figura
@@ -225,7 +237,16 @@ def _parrafos(lineas, abre, x0_texto, x1_texto):
                     actual = []
                 actual.append(l)
             items.append(actual)
-            html = "".join(_bloque(item, x0_texto, centro) for item in items)
+            cita = None
+            if cuerpo_pt and tam < cuerpo_pt * CITA_MENOR:
+                cita = {"tam": tam, "interlinea": interlinea * tam / cuerpo_pt}
+            bloques = []
+            for k, item in enumerate(items):
+                if cita:
+                    cita.update(antes=interlinea * 0.5 if k == 0 else 0.0,
+                                despues=interlinea * 0.5 if k == len(items) - 1 else 0.0)
+                bloques.append(_bloque(item, x0_texto, centro, cita))
+            html = "".join(bloques)
         out.append({"n": g["n"], "dicho": dicho, "html": partir(html)})
     return out
 
@@ -332,20 +353,21 @@ def componer(cfg, doc, a, lineas, abre, ancho_figura: float) -> dict:
              if a_.pag == b.pag and a_.parrafo == b.parrafo and 0 < b.y0 - a_.y0 < cuerpo * 2]
     interlinea = statistics.median(pasos) if pasos else cuerpo * 1.2
 
+    margen = int(cfg.pantalla.get("margen", MARGEN))
     ancho_libro = a.x_texto1 - a.x_texto0
-    escala = (ANCHO - 2 * MARGEN) / ancho_libro            # píxeles por punto
-    angosto_px = ANCHO * (1 - ancho_figura) - HUECO_FIGURA - MARGEN
+    escala = (ANCHO - 2 * margen) / ancho_libro            # píxeles por punto
+    angosto_px = ANCHO * (1 - ancho_figura) - HUECO_FIGURA - margen
 
-    parrafos = _parrafos(lineas, abre, a.x_texto0, a.x_texto1)
+    parrafos = _parrafos(lineas, abre, a.x_texto0, a.x_texto1, cuerpo, interlinea)
     css = _css(fuentes, round(cuerpo, 2), round(interlinea, 2))
     out = {"video": [ANCHO, ALTO], "escala": round(escala, 4), "cuerpoPt": round(cuerpo, 2),
-           "lectura": 0.38, "figura": {"x0": round(ANCHO * (1 - ancho_figura)), "margen": MARGEN},
+           "lectura": 0.38, "figura": {"x0": round(ANCHO * (1 - ancho_figura)), "margen": margen},
            "columnas": {}}
-    for nombre, ancho_px in (("ancha", ANCHO - 2 * MARGEN), ("angosta", angosto_px)):
+    for nombre, ancho_px in (("ancha", ANCHO - 2 * margen), ("angosta", angosto_px)):
         archivo = carpeta / f"{nombre}.png"
         alto, real, lineas_c = _componer(parrafos, css, carpeta, ancho_px / escala, escala, archivo)
         mapa, perdidas = _ubicar(parrafos, lineas_c)
-        out["columnas"][nombre] = {"archivo": f"tipografia/{nombre}.png", "x": MARGEN, "ancho": real,
+        out["columnas"][nombre] = {"archivo": f"tipografia/{nombre}.png", "x": margen, "ancho": real,
                                    "alto": alto, "lineas": len(lineas_c), "sinUbicar": perdidas,
                                    "parrafos": mapa}
     (cfg.carpeta / "tipografia.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

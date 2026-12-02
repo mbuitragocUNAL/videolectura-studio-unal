@@ -76,6 +76,7 @@ const grupos = computed(() => {
         <UIcon name="i-lucide-arrow-left" class="size-4" /> Estudio
       </NuxtLink>
       <div class="flex-1" />
+      <HelpMenu pantalla="Lecturas" :aviso="error || null" />
       <UButton to="/preparar" icon="i-lucide-plus" color="primary" variant="solid">Nueva lectura</UButton>
     </div>
 

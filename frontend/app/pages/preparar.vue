@@ -406,6 +406,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
       <div class="font-semibold">{{ id ? 'Preparar' : 'Nueva lectura' }}</div>
       <div class="text-score-dim text-sm truncate">{{ videoTitle }}</div>
       <div class="flex-1" />
+      <HelpMenu pantalla="Preparar" :aviso="error || null" />
       <span v-if="analysing" class="text-[11px] text-score-dim flex items-center gap-1">
         <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" /> analizando
       </span>

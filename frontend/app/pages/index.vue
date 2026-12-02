@@ -45,8 +45,26 @@ onMounted(() => {
   transport.connect()
   window.addEventListener('keydown', onKey)
   beat = setInterval(() => (now.value = Date.now()), 250)
-  void studio.load()
+  void studio.load().then(resume)
 })
+
+/**
+ * Open where the reader left off, not at the first paragraph: after closing
+ * the browser, or the next day, the console used to start over at ¶1 and the
+ * way back was paging through every take already done.
+ */
+const resumed = ref(false)
+function resume() {
+  if (resumed.value || !studio.paragraphs.value.length) return
+  resumed.value = true
+  const next = studio.nextToRecord.value
+  if (next > 0 && transport.paragraph.value === 0) {
+    goToParagraph(next)
+    notice.value = studio.takeOfParagraph(next)
+      ? `Todos los párrafos tienen toma; quedas en el último (¶${next + 1}). Para repetir uno, elígelo y pulsa R.`
+      : `Sigues en el ¶${next + 1}, el primero sin grabar. Re Pág vuelve al anterior.`
+  }
+}
 
 onUnmounted(() => {
   if (beat) clearInterval(beat)
@@ -189,6 +207,7 @@ function onKey(e: KeyboardEvent) {
         </button>
       </div>
 
+      <HelpMenu pantalla="Grabar (consola)" :aviso="notice" />
       <UButton
         v-if="!connected"
         color="neutral"

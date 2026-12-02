@@ -1,0 +1,38 @@
+name: Proponer una idea
+description: Algo que haría el estudio más fácil, o un lineamiento que todavía no cumple.
+title: "Idea: "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cuenta primero el problema que resuelve; la solución puede venir después.
+        Si quieres hacerla tú, mira [CONTRIBUTING.md](https://github.com/mbuitragocUNAL/videolectura-studio-unal/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: problema
+    attributes:
+      label: ¿Qué problema resuelve?
+      placeholder: "Cada vez que grabo una cita tengo que…"
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: ¿Cómo te lo imaginas?
+  - type: input
+    id: lineamiento
+    attributes:
+      label: Lineamiento relacionado (si aplica)
+      placeholder: "2.h notas al pie"
+  - type: input
+    id: pantalla
+    attributes:
+      label: Pantalla
+  - type: input
+    id: lectura
+    attributes:
+      label: Lectura
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador y sistema

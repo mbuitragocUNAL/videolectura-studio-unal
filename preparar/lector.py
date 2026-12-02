@@ -1042,6 +1042,7 @@ COMENTARIOS = {
     ("lectura", "desde"): "texto con el que empieza la lectura",
     ("lectura", "hasta"): "texto con el que termina",
     ("pantalla", "ancho_figura"): "parte de la pantalla para la figura fija a la derecha (2.f)",
+    ("pantalla", "margen"): "píxeles libres a cada lado del texto en el video (de 1920)",
     ("pantalla", "segundos_figura"): "cuánto se deja una figura sin pie (2.e)",
     ("figuras", "persistente"): "2.f: fija la figura a la derecha en los párrafos que hablan de ella",
     ("musica", "archivo"): "2.j: pista en la carpeta musica/ del estudio",

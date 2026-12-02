@@ -203,6 +203,7 @@ type takeMeta struct {
 	Cues      []project.Cue        `json:"cues"`
 	Levels    []project.Level      `json:"levels"`
 	Trace     []project.TracePoint `json:"trace"`
+	Clips     int                  `json:"clips"`
 }
 
 // postTake accepts a recording as multipart/form-data: a "meta" field carrying
@@ -298,7 +299,7 @@ func (s *Server) postTake(w http.ResponseWriter, r *http.Request) {
 		Duration: duration, Bytes: written,
 		From: meta.From, To: meta.To, Paragraph: meta.Paragraph, Plate: meta.Plate,
 		Figure: meta.Figure,
-		Cues:   meta.Cues, Levels: meta.Levels, Trace: meta.Trace,
+		Cues:   meta.Cues, Levels: meta.Levels, Trace: meta.Trace, Clips: meta.Clips,
 		RecordedAt: time.Now().UTC(),
 	}
 	out, err := s.store.Update(func(sess *project.Session) error {

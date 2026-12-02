@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guía en video
+    url: https://youtu.be/NcUtmzC_DAw
+    about: El recorrido completo en 2 minutos y medio, y un video por paso.
+  - name: Paso a paso
+    url: https://github.com/mbuitragocUNAL/videolectura-studio-unal#paso-a-paso
+    about: Instalar, preparar, voces y música, grabar, renderizar y entregar.

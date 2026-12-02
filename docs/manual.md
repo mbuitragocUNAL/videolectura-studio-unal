@@ -50,9 +50,9 @@ seguida, y cualquier tropiezo desalineaba todo lo que venía detrás.
 2. La consola lista **los 79 párrafos** con una marca en los que ya están
    grabados. Eliges uno —con `Av Pág` / `Re Pág`, o pulsando en él— y la página
    se coloca sola. El elegido va iluminado: eso es lo que lees, y donde paras.
-3. `R`, o el botón de grabar de ese párrafo. Lees, `S`. La presentación captura
-   su propia pestaña, así que no hay nada que recortar y el escritorio no puede
-   colarse.
+3. `R`, o el botón de grabar de ese párrafo. Lees, `S`. Solo se graba el
+   micrófono: el video se compone del texto al renderizar, así que no hay
+   pantalla que compartir ni nada que recortar.
 4. `Av Pág` para el siguiente, y otra vez. Cada párrafo dura unos veinte
    segundos, así que repetir uno cuesta veinte segundos.
 
@@ -201,6 +201,10 @@ funcionando como antes.
 
 ## La imagen la dibuja el render, no la grabación
 
+Por eso ya **no se graba la pantalla**: una toma es solo el micrófono (Opus en
+WebM), sin el diálogo de «compartir pestaña» antes de cada una. Lo que sigue
+explica por qué el video de las tomas viejas tampoco servía.
+
 El vídeo de cada toma **no se usa**. El navegador solo entrega un fotograma
 cuando la pestaña cambia, y la página se queda quieta a propósito mientras se
 lee un párrafo: las capturas salían a **un fotograma por segundo**. Veintiún
@@ -215,7 +219,7 @@ mostrar las páginas tal cual: márgenes enormes, y el texto más pequeño cada 
 que una figura fija le quitaba espacio («si hay menos espacio para letras
 iguales, saldrán más líneas de texto»). Así que el pasaje se vuelve a componer
 con las fuentes del propio libro (extraídas del PDF), a su mismo tamaño, en dos
-columnas: una ancha que ocupa el 94 % de la pantalla y una angosta para cuando
+columnas: una ancha que ocupa cerca del 88 % de la pantalla (`[pantalla] margen`) y una angosta para cuando
 hay una figura a la derecha. La letra es la misma en las dos; la angosta solo
 tiene más líneas. Conserva cursivas, negritas, subíndices (C₆₀), sangrías,
 listas, títulos y líneas centradas, y parte las palabras en sílabas para que la

@@ -9,7 +9,7 @@ otro libro o una idea bien explicada valen tanto como el código.
 ## Formas de aportar
 
 - **Usarlo y contar cómo te fue.** Abre un [issue](https://github.com/mbuitragocUNAL/videolectura-studio-unal/issues) con lo que funcionó y lo que no. Di qué libro y qué páginas, en qué sistema, y qué esperabas que pasara.
-- **Reportar un problema.** Lo más útil: los pasos para que se repita, una captura, y lo que dice `docker logs estoc-studio`.
+- **Reportar un problema.** Desde el estudio, **Ayuda › Reportar un problema** abre el formulario con la pantalla, la lectura y el navegador ya llenos. Lo más útil: los pasos para que se repita, una captura, y lo que dice `docker logs estoc-studio`.
 - **Proponer una idea.** Abre un issue que empiece por «Idea:». Cuenta el problema que resuelve antes que la solución.
 - **Mejorar la documentación.** Si algo de `docs/` no fue claro, cámbialo: es Markdown.
 - **Escribir código.** Ver abajo.
@@ -43,7 +43,7 @@ go test ./...                                    # servidor y render
 (cd frontend && pnpm install && pnpm test && pnpm typecheck)
 python3 -m venv preparar/.venv
 preparar/.venv/bin/python -m pip install -r preparar/requirements.txt
-preparar/.venv/bin/python -m unittest preparar/test_componer.py preparar/test_voz.py
+preparar/.venv/bin/python -m unittest preparar/test_lector.py preparar/test_componer.py preparar/test_voz.py
 ```
 
 Para ver los cambios de la consola en vivo, con el estudio abierto:

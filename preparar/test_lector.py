@@ -1,9 +1,12 @@
 """Pruebas de lector.py que no necesitan el libro: un PDF armado aquí mismo."""
+import sys
 import unittest
+from pathlib import Path
 
 import pymupdf
 
-import lector
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lector  # noqa: E402
 
 
 def imagen(pagina, rect):

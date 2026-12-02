@@ -27,7 +27,7 @@ func TestBuildArgsOrdersInputsPageThenVoice(t *testing.T) {
 	}
 	// A bare input stream is mapped as `1:a`; only a filter output takes
 	// brackets. ffmpeg rejects `-map [1:a]` outright.
-	if a.MapA != "[ap]" || !strings.Contains(a.Filter, "[1:a]apad[ap]") {
+	if a.MapA != "[ap]" || !strings.Contains(a.Filter, "[1:a]highpass=f=70:poles=2[hp];[hp]apad[ap]") {
 		t.Fatalf("mapA %q filter %q, want the microphone padded", a.MapA, a.Filter)
 	}
 }
@@ -97,7 +97,7 @@ func TestBuildArgsSplicesAudioOnly(t *testing.T) {
 	if strings.Contains(a.Filter, "trim=start") && strings.Contains(a.Filter, "[0:v]trim") {
 		t.Fatalf("the page is being trimmed: %q", a.Filter)
 	}
-	if a.MapA != "[ap]" || !strings.Contains(a.Filter, "[ac]apad[ap]") {
+	if a.MapA != "[ap]" || !strings.Contains(a.Filter, "[ac]highpass=f=70:poles=2[hp];[hp]apad[ap]") {
 		t.Fatalf("mapA %q filter %q, want the spliced sound padded", a.MapA, a.Filter)
 	}
 }
@@ -163,7 +163,7 @@ func TestBuildArgsCutsAndQuotesTogether(t *testing.T) {
 		Cues: []QuoteCue{{File: "a.mp3", At: 25}},
 	})
 	// The mix must draw the voice from the spliced stream, not the raw input.
-	if !strings.Contains(a.Filter, "[ac][c2]amix=") {
+	if !strings.Contains(a.Filter, "[ac]highpass=f=70:poles=2[hp]") || !strings.Contains(a.Filter, "[hp][c2]amix=") {
 		t.Fatalf("mix does not consume the concat output: %q", a.Filter)
 	}
 	if !strings.Contains(a.Filter, "volume=1.3") {
@@ -219,7 +219,7 @@ func TestBuildArgsHoldsAPictureOverSilence(t *testing.T) {
 // the same loudness before anything is mixed into it.
 func TestBuildArgsLevelsTheNarration(t *testing.T) {
 	args := BuildArgs(TakePlan{Source: "t.webm", Frame: "p.png", Duration: 10, Height: 1080, Level: 13.5})
-	if !strings.Contains(args.Filter, "[1:a]volume=13.50dB,alimiter=") || !strings.Contains(args.Filter, "[lv]apad[ap]") {
+	if !strings.Contains(args.Filter, "[1:a]highpass=f=70:poles=2[hp];[hp]volume=13.50dB,alimiter=") || !strings.Contains(args.Filter, "[lv]apad[ap]") {
 		t.Fatalf("filter %q maps %q, want the voice raised 13.5 dB and limited", args.Filter, args.MapA)
 	}
 	silent := BuildArgs(TakePlan{Frame: "p.png", Duration: 3, Height: 1080, Silent: true, Level: 5})

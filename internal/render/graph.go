@@ -153,6 +153,14 @@ func BuildArgs(p TakePlan) Args {
 		mapA = "[ac]"
 	}
 
+	// Rumble and handling noise below the voice: a desk knocked, traffic, the
+	// laptop's fan. Nothing a reader's voice puts there.
+	if !p.Silent {
+		parts = append(parts, fmt.Sprintf("%shighpass=f=70:poles=2[hp]", voice))
+		voice = "[hp]"
+		mapA = "[hp]"
+	}
+
 	// Every take at the same loudness, with a limiter so a take raised a long
 	// way cannot clip on its loudest syllable.
 	if p.Level != 0 && !p.Silent {

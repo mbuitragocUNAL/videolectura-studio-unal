@@ -31,11 +31,24 @@ async function open() {
   if (ok) transport.armMic(mic.devices.value[0]?.id ?? null)
 }
 
+/**
+ * The loudest moment of the last three seconds. A clip lasts a syllable, and
+ * a verdict that changes every 50 ms showed «satura» for one frame: nobody saw
+ * it, and most takes of lectura 22 came out clipped.
+ */
+const HOLD_MS = 3000
+const peaks = ref<{ at: number; p: number }[]>([])
+watch(() => level.value.peak, (p) => {
+  const now = Date.now()
+  peaks.value = [...peaks.value.filter(x => now - x.at < HOLD_MS), { at: now, p }]
+})
+const held = computed(() => Math.max(0, ...peaks.value.map(x => x.p)))
+
 const verdict = computed(() => {
   if (!armed.value) return { label: 'sin abrir', tone: 'text-score-faint' }
   if (state.value.muted) return { label: 'silenciado', tone: 'text-warning' }
-  if (level.value.peak >= 0.99) return { label: 'satura', tone: 'text-[var(--color-voice-zenon)]' }
-  if (dbfs.value > -6) return { label: 'muy alto', tone: 'text-warning' }
+  if (held.value >= 0.98) return { label: 'satura: baja la entrada', tone: 'text-[var(--color-voice-zenon)]' }
+  if (held.value >= 0.7) return { label: 'al límite', tone: 'text-warning' }
   if (dbfs.value < -30) return { label: 'muy bajo', tone: 'text-warning' }
   return { label: 'holgado', tone: 'text-[var(--color-voice-glaucon)]' }
 })
@@ -55,6 +68,11 @@ watch(() => level.value.rms, (v) => {
         <span class="flex items-center gap-1.5"><UIcon name="i-lucide-mic" class="size-3" />Micrófono</span>
         <span :class="verdict.tone">{{ verdict.label }}</span>
       </div>
+      <p v-if="armed && held >= 0.98" class="text-[11px] leading-snug text-[var(--color-voice-zenon)] mb-2">
+        La voz llega al tope y suena rasgada. En el Mac: Ajustes del sistema › Sonido › Entrada,
+        baja el volumen de entrada (en Windows: Configuración › Sonido › Propiedades del micrófono)
+        hasta que leer fuerte quede en «holgado» o «al límite».
+      </p>
 
       <template v-if="!armed">
         <UButton
@@ -153,7 +171,7 @@ watch(() => level.value.rms, (v) => {
           Abre el micrófono primero, así ves tu nivel antes de comprometerte.
         </p>
         <p v-else class="text-[11px] text-score-faint">
-          Chrome preguntará qué compartir: elige la pestaña de la presentación.
+          Solo se graba tu voz; el video sale del texto compuesto al renderizar.
         </p>
       </div>
 

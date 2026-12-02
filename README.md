@@ -97,7 +97,7 @@ correo solo al profesor, dentro del plazo.
 
 | Lineamiento | Qué hace el estudio |
 |---|---|
-| 2.c La página llena la pantalla | Vuelve a componer el pasaje con la letra del propio libro (extraída del PDF), al mismo tamaño, ocupando el 94 % del ancho. Sin márgenes ni cortes de página. |
+| 2.c La página llena la pantalla | Vuelve a componer el pasaje con la letra del propio libro (extraída del PDF), ocupando cerca del 88 % del ancho (el margen se ajusta por lectura), sin cortes de página. Las citas en bloque quedan más pequeñas y entradas, como en el libro. |
 | — | El texto **corre con tu voz**: el estudio escucha cada toma (Whisper) y mantiene la línea que lees siempre a la misma altura. |
 | 2.d Figura con su pie, la primera vez | La figura aparece sola con su pie **justo cuando empiezas a leerlo**, se queda 2 s y al volver una **flecha** marca dónde sigue la lectura. |
 | 2.e Las menciones siguientes | La figura sin pie, 2 s. |
@@ -121,6 +121,11 @@ la toma nueva de un párrafo reemplaza a la anterior.
 Probado en macOS (Apple Silicon). En Windows, usa WSL o Git Bash para `./estudio`.
 
 ## Colabora
+
+¿Algo falló o se te ocurre algo? En el estudio, el botón **Ayuda** (arriba, en
+cada pantalla) abre un reporte en GitHub con la pantalla, la lectura y el
+navegador ya escritos. También puedes abrirlo directo en
+[Issues](https://github.com/mbuitragocUNAL/videolectura-studio-unal/issues/new/choose).
 
 El estudio es de todos los que lo usen. Cuéntanos cómo te fue, reporta lo que
 falle, propone ideas o mándanos código: notas al pie (2.h), soporte probado en

@@ -67,8 +67,10 @@ Al preparar, el estudio vuelve a componer tu pasaje con la letra del propio
 libro (la extrae del PDF), al mismo tamaño, en dos columnas: una ancha para toda
 la pantalla y una angosta para cuando hay una figura fija a la derecha. Así el
 video cumple 2.c (el texto llena la pantalla) y 2.f (el texto no cambia de
-tamaño junto a una figura). No tienes que hacer nada: solo saber que el video
-no muestra las páginas tal cual, sino el mismo texto sin márgenes ni cortes.
+tamaño junto a una figura). Las citas en bloque que el libro pone más pequeñas
+y entradas salen igual: más pequeñas, entradas a ambos lados y separadas del
+texto. No tienes que hacer nada: solo saber que el video no muestra las páginas
+tal cual, sino el mismo texto sin cortes de página.
 
 ## `lectura.toml`
 
@@ -76,6 +78,10 @@ Es la fuente de todo: lo que eliges con clics se guarda ahí como texto del
 libro (por ejemplo `desde = "El análisis de la materia"`), así que sigue valiendo
 aunque cambies el rango de páginas. Se puede editar a mano y volver a preparar
 con `./estudio preparar lecturas/22-…`.
+
+En `[pantalla]`, `margen` es el espacio libre a cada lado del texto en el video,
+en píxeles de 1920 (120 por defecto). Más margen deja la letra un poco más
+pequeña; el texto sigue partiéndose en las mismas líneas.
 
 ## Antes de grabar, revisa
 

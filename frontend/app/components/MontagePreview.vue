@@ -28,6 +28,8 @@ async function purge() {
 const emit = defineEmits<{ edit: [takeId: number] }>()
 
 const player = useTemplateRef<HTMLVideoElement>('player')
+/** Takes since the screen capture went are only sound: no picture box for them. */
+const hasPicture = ref(true)
 const bar = useTemplateRef<HTMLElement>('bar')
 
 /** Second of the finished video the head is on. */
@@ -257,6 +259,8 @@ const overBudget = computed(() => total.value > 25 * 60)
       <video
         ref="player"
         class="w-[280px] aspect-video bg-black rounded-[3px] border border-score-grid object-contain shrink-0"
+        :class="!hasPicture && 'hidden'"
+        @loadedmetadata="hasPicture = ($event.target as HTMLVideoElement).videoWidth > 0"
         preload="auto"
         @pause="playing = false"
         @play="playing = true"

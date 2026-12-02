@@ -13,9 +13,15 @@ sin usarse.
 2. Pulsa **Abrir presentación**: se abre otra ventana con solo el texto. Ponla
    **maximizada**; es la ventana que se graba (solo para verte a ti mismo: el
    video final lo dibuja el render).
-3. Pulsa **Abrir el micrófono** y elige el tuyo.
+3. Pulsa **Abrir el micrófono** y elige el tuyo. Lee una frase fuerte: el
+   medidor debe quedar en «holgado» o «al límite». Si dice **«satura: baja la
+   entrada»**, baja el volumen de entrada del micrófono (Mac: Ajustes del
+   sistema › Sonido › Entrada; Windows: Configuración › Sonido › Propiedades del
+   micrófono). Una toma saturada suena rasgada y el render no lo puede arreglar.
 4. **Ponte los audífonos.** Las citas suenan por ellos; por los altavoces el
-   micrófono las grabaría con eco.
+   micrófono las grabaría con eco. Si son inalámbricos (AirPods y similares),
+   **no uses su micrófono**: por Bluetooth el computador lo graba con calidad de
+   llamada telefónica. Elige el micrófono del computador o uno con cable.
 
 ## La consola
 
@@ -24,16 +30,28 @@ Arriba, la línea de tiempo de la lectura: secciones, citas, figuras y tus tomas
 A la derecha, el panel de grabación, las citas y las secciones.
 
 Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación se
-coloca sola. El elegido va iluminado: eso es lo que lees.
+coloca sola. El elegido va iluminado: eso es lo que lees, y debajo dice qué
+hacer con él: **Grabar ¶N**, **Volver a grabar ¶N**, o qué falta abrir antes.
+
+Al abrir la consola **sigues donde ibas**: queda elegido el primer párrafo sin
+grabar después del último que grabaste, aunque hayas cerrado el navegador.
 
 ## Grabar un párrafo
 
 `R` empieza a grabar. Lees. `S` termina. `Av Pág` para el siguiente. Cada toma
 dura lo que el párrafo, así que equivocarse cuesta unos segundos: lo vuelves a grabar.
 
+**Volver a grabar un párrafo:** elígelo y pulsa `R` (o **Volver a grabar ¶N**).
+La toma nueva reemplaza a la anterior en el video; la anterior no se borra, y
+si borras la nueva (papelera) vuelve a usarse. Mientras grabas, `R` **pausa** y
+otra vez `R` sigue; para empezar de nuevo, `S` y luego `R`.
+
+Si una toma sale con **«satura»** en la lista, el micrófono llegó al tope: baja
+la entrada y grábala otra vez.
+
 | Tecla | |
 |---|---|
-| `R` / `S` | grabar / detener |
+| `R` / `S` | grabar / detener (grabando, `R` pausa y sigue) |
 | `Av Pág` / `Re Pág` | párrafo siguiente / anterior |
 | `N` | suena la cita de este párrafo |
 | `P` / `Esc` | volver a sonarla / cortarla |

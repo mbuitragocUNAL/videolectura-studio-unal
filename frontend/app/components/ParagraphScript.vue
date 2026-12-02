@@ -17,7 +17,7 @@ const emit = defineEmits<{ select: [index: number]; record: [index: number] }>()
 const studio = useStudio()
 const transport = useTransport()
 const { paragraphs, quotes } = studio
-const { connected, armed, busy } = transport
+const { connected, armed, busy, recording, paused } = transport
 
 /** Quote id keyed by the line it starts on, so a turn shows whose voice it is. */
 const quoteByLine = computed(() => {
@@ -173,6 +173,45 @@ watch(() => props.selected, async () => {
             class="inline-block font-sans text-[10px] font-semibold px-[6px] py-px rounded-[4px] mr-1.5 align-middle border border-[var(--color-voice-whitehead)] text-[var(--color-voice-whitehead)]"
             :title="`El video muestra ${name} fija a la derecha mientras se lee este párrafo (2.f)`"
           >{{ name }} fija</span>{{ row.paragraph.text }}
+
+          <!-- What to do with the chosen paragraph, in words: the round button
+               on the right only shows on hover and greys out silently until
+               the presentation and the microphone are open, which read as
+               "no se puede regrabar". -->
+          <span
+            v-if="row.paragraph.index === selected && !row.tail"
+            class="mt-2 flex flex-wrap items-center gap-2 font-sans not-italic text-[11.5px]"
+            @click.stop
+          >
+            <template v-if="recording || paused">
+              <span :class="paused ? 'text-warning' : 'text-[var(--color-voice-zenon)]'">
+                {{ paused ? 'En pausa' : 'Grabando' }} este párrafo
+              </span>
+              <span class="text-score-dim">
+                <b>S</b> termina la toma · <b>R</b> {{ paused ? 'sigue' : 'pausa' }}
+              </span>
+            </template>
+            <span v-else-if="!connected" class="text-score-dim">
+              Para grabar, pulsa <b>Abrir presentación</b>, arriba.
+            </span>
+            <span v-else-if="!armed" class="text-score-dim">
+              Para grabar, pulsa <b>Abrir el micrófono</b>.
+            </span>
+            <template v-else>
+              <UButton
+                size="xs"
+                color="error"
+                variant="soft"
+                icon="i-lucide-circle"
+                :disabled="busy || deleting"
+                @click="emit('record', row.paragraph.index)"
+              >{{ row.take ? 'Volver a grabar' : 'Grabar' }} ¶{{ row.paragraph.index + 1 }} · R</UButton>
+              <span v-if="row.take" class="text-score-faint">
+                la nueva toma reemplaza a la de {{ clock(row.take.duration) }}; la anterior se puede recuperar borrando la nueva
+              </span>
+              <span v-else class="text-score-faint">al terminar, <b>S</b> y <b>Av Pág</b> al siguiente</span>
+            </template>
+          </span>
         </p>
 
         <div class="shrink-0 w-[96px] flex items-start justify-end gap-1 pt-px">
@@ -181,6 +220,11 @@ watch(() => props.selected, async () => {
             class="tabular text-[9.5px] text-score-faint"
             :title="`${row.attempts} tomas de este párrafo; se usa la última`"
           >{{ row.attempts }}×</span>
+          <span
+            v-if="row.take?.clips"
+            class="tabular text-[9.5px] font-semibold text-[var(--color-voice-zenon)]"
+            :title="`El micrófono saturó ${row.take.clips} ${row.take.clips === 1 ? 'vez' : 'veces'} en esta toma: suena rasgado y el render no lo puede quitar. Baja la entrada del micrófono y vuelve a grabarla.`"
+          >satura</span>
           <span v-if="row.take" class="tabular text-[10px] text-score-faint">
             {{ clock(row.take.duration) }}
           </span>

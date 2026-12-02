@@ -252,6 +252,7 @@ export const useTransport = () => {
     cues: { quote: string; at: number }[]
     levels: { t: number; r: number }[]
     trace: { t: number; f: number }[]
+    clips?: number
   }
 
   async function upload(payload: StoppedPayload) {
@@ -271,6 +272,7 @@ export const useTransport = () => {
       cues: payload.cues,
       levels: payload.levels,
       trace: payload.trace,
+      clips: payload.clips ?? 0,
     }))
     form.append('file', payload.blob, 'take.webm')
 
@@ -279,7 +281,10 @@ export const useTransport = () => {
     try {
       await $fetch('/api/takes', { method: 'POST', body: form })
       await studio.refreshSession()
-      notice.value = `Toma guardada: ${label} · ${clock(payload.duration)}`
+      const clips = payload.clips ?? 0
+      notice.value = clips
+        ? `Toma guardada, pero el micrófono saturó ${clips} ${clips === 1 ? 'vez' : 'veces'}: baja la entrada (Ajustes del sistema › Sonido › Entrada) y repítela con R.`
+        : `Toma guardada: ${label} · ${clock(payload.duration)}. Av Pág: el siguiente · R: repetirlo`
     } catch (e: any) {
       notice.value = `No pude guardar la toma: ${e?.message ?? e}`
     } finally {

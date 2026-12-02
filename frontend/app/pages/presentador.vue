@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /**
- * The window that gets recorded. Lineamiento 2.b allows nothing on screen but
- * the page of the book, so this route has no interface at all: every control
+ * The window you read from. It has no interface at all: every control
  * arrives over the channel from the console.
+ *
+ * It used to be the window that got recorded, screen and all. Since the video
+ * is rendered from the typeset text, a take is only its sound: the screen
+ * capture went, and with it the "share this tab" picker before every take.
  *
  * It also owns the microphone and the recording clock. That ownership matters:
  * a paused recording keeps wall time running but produces no frames, so a cue
@@ -57,7 +60,6 @@ const devices = ref<{ id: string; label: string }[]>([])
 
 let channel: BroadcastChannel | null = null
 let micStream: MediaStream | null = null
-let screenStream: MediaStream | null = null
 let meter: { ctx: AudioContext; timer: ReturnType<typeof setInterval> } | null = null
 
 /**
@@ -78,6 +80,9 @@ interface Capture {
   chunks: Blob[]
   cues: { quote: string; at: number }[]
   levels: { t: number; r: number }[]
+  /** Moments the microphone hit full scale (clipping), at least 0.3 s apart. */
+  clips: number
+  lastClip: number
   trace: { t: number; f: number }[]
   /** Milliseconds banked before the current segment: the clock stops on pause. */
   recordedMs: number
@@ -240,6 +245,13 @@ function startMeter(stream: MediaStream) {
     if (phase.value === 'recording' && capture) {
       const t = recordedSeconds()
       capture.levels.push({ t, r: Math.round(rms * 1000) / 1000 })
+      // Full scale is distortion no render can take out (Opus blurs the
+      // clipped tops, so declipping finds nothing to repair): count it, so the
+      // console can say which takes to lower the input for and repeat.
+      if (!muted.value && peak >= 0.98 && t - capture.lastClip > 0.3) {
+        capture.clips++
+        capture.lastClip = t
+      }
       capture.trace.push({ t, f: Math.round(position() * 1e5) / 1e5 })
     }
   }, 50)
@@ -257,7 +269,7 @@ function stopMeter() {
 /* ---------------- recording ---------------- */
 
 function supportedType() {
-  return ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+  return ['audio/webm;codecs=opus', 'audio/webm']
     .find(t => MediaRecorder.isTypeSupported(t)) ?? ''
 }
 
@@ -268,21 +280,14 @@ async function startRecording() {
     if (!micStream) await armMic(deviceId.value)
     if (!micStream) return
 
-    screenStream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      audio: false,
-      // Points the picker at this tab, so the capture is exactly the page.
-      preferCurrentTab: true,
-    } as DisplayMediaStreamOptions)
-
-    warnAboutFraming(screenStream)
-
+    // Only the microphone: the picture is rendered from the typeset text.
     const recorder = new MediaRecorder(
-      new MediaStream([...screenStream.getVideoTracks(), ...micStream.getAudioTracks()]),
-      { mimeType: supportedType(), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 },
+      new MediaStream(micStream.getAudioTracks()),
+      { mimeType: supportedType(), audioBitsPerSecond: 160_000 },
     )
     const take: Capture = {
       recorder, chunks: [], cues: [], levels: [], trace: [], recordedMs: 0, segmentStart: 0,
+      clips: 0, lastClip: -1,
     }
     // The handlers close over this take, so a recorder that is still flushing
     // writes into its own buffers however long it takes to get there.
@@ -290,23 +295,15 @@ async function startRecording() {
     recorder.onstop = () => void finish(take)
     capture = take
 
-    // If the capture is stopped from Chrome's own bar, close the take cleanly
-    // rather than losing it.
-    screenStream.getVideoTracks()[0]?.addEventListener('ended', () => {
-      if (phase.value === 'recording' || phase.value === 'paused') stopRecording()
-    })
-
     recorder.start(1000)
     take.segmentStart = performance.now()
     phase.value = 'recording'
     channel?.postMessage({ type: 'recording-started', from: position() })
     report()
   } catch (err) {
-    // A cancelled screen-share leaves the mic armed and nothing recording,
-    // which is exactly where the operator should land: ready to try again.
+    // A recorder that would not start leaves the mic armed and nothing
+    // recording: ready to try again.
     phase.value = micStream ? 'armed' : 'idle'
-    screenStream?.getTracks().forEach(track => track.stop())
-    screenStream = null
     fail(err)
     report()
   }
@@ -336,50 +333,13 @@ function stopRecording() {
     capture.recordedMs += performance.now() - capture.segmentStart
   }
   capture?.recorder.stop()
-  screenStream?.getTracks().forEach(t => t.stop())
-  screenStream = null
   scroll.running = false
   phase.value = 'armed'
   report()
 }
 
-/**
- * Say so, before a word is read, if the capture is not going to deliver 1080p
- * 16:9.
- *
- * Tab capture hands over the tab as it actually is: the 1920×1080 asked for
- * above is a preference, not a promise, and a window that is not maximised
- * records at whatever shape it happens to have. The render scales to 1080 tall
- * and lets the width follow, so a narrow window becomes a narrow video — and
- * nothing about the recording looks wrong until ffmpeg reports the size of a
- * finished take. Half an hour of reading is far too late to find out.
- */
-function warnAboutFraming(stream: MediaStream) {
-  const settings = stream.getVideoTracks()[0]?.getSettings()
-  const w = settings?.width
-  const h = settings?.height
-  if (!w || !h) return
-
-  const ratio = w / h
-  const complaints: string[] = []
-  if (Math.abs(ratio - 16 / 9) > 0.04) {
-    complaints.push(`la proporción es ${ratio.toFixed(2)}:1 y no 1.78:1 (16:9)`)
-  }
-  if (h < 1080) {
-    complaints.push(`la altura es de ${h} px y no de 1080`)
-  }
-  if (!complaints.length) return
-
-  channel?.postMessage({
-    type: 'error',
-    message: `Ojo: estás capturando ${w}×${h}, así que ${complaints.join(' y ')}. `
-      + 'El video se entrega con esa forma. Maximiza la ventana de presentación '
-      + '(o ajústala a 16:9) y vuelve a grabar.',
-  })
-}
-
 async function finish(take: Capture) {
-  const blob = new Blob(take.chunks, { type: take.chunks[0]?.type ?? 'video/webm' })
+  const blob = new Blob(take.chunks, { type: take.chunks[0]?.type ?? 'audio/webm' })
 
   // A WebM begins with the EBML header, 1A 45 DF A3. If this one does not, the
   // file is unreadable to ffprobe and to the montage, and the only thing worse
@@ -403,6 +363,7 @@ async function finish(take: Capture) {
     cues: [...take.cues],
     levels: [...take.levels],
     trace: [...take.trace],
+    clips: take.clips,
   })
 }
 

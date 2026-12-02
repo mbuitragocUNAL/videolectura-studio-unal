@@ -145,6 +145,8 @@ onUnmounted(hushClips)
 /* ---------- the player ---------- */
 
 const player = useTemplateRef<HTMLVideoElement>('player')
+/** Takes since the screen capture went are only sound: no picture box for them. */
+const hasPicture = ref(true)
 const time = ref(0)
 const playing = ref(false)
 const mediaUrl = computed(() => (selected.value ? `/api/takes/${selected.value.id}/media` : ''))
@@ -349,6 +351,8 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
               ref="player"
               :src="mediaUrl"
               class="w-[212px] aspect-video bg-black rounded-[3px] border border-score-grid object-contain shrink-0"
+              :class="!hasPicture && 'hidden'"
+              @loadedmetadata="hasPicture = ($event.target as HTMLVideoElement).videoWidth > 0"
               preload="metadata"
               @pause="playing = false"
               @play="playing = true"

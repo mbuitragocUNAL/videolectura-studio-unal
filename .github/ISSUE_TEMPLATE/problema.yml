@@ -1,0 +1,53 @@
+name: Reportar un problema
+description: Algo falló, no se entiende, o el video no salió como debía.
+title: "Problema: "
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Lo más útil es poder repetirlo: qué hiciste, qué esperabas y qué pasó.
+        No pegues claves (la de ElevenLabs) ni páginas del libro.
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué pasó?
+      description: Lo que viste, con capturas si puedes (arrástralas aquí).
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: ¿Cómo se repite?
+      placeholder: |
+        1. Abrí la lectura 07 en Grabar
+        2. Pulsé R en el ¶12
+        3. …
+  - type: textarea
+    id: esperabas
+    attributes:
+      label: ¿Qué esperabas que pasara?
+  - type: input
+    id: pantalla
+    attributes:
+      label: Pantalla
+      description: Dónde estabas (lo llena el estudio).
+  - type: input
+    id: lectura
+    attributes:
+      label: Lectura
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador y sistema
+  - type: textarea
+    id: aviso
+    attributes:
+      label: Último aviso del estudio
+      description: El mensaje que mostraba el estudio, si había alguno.
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro del estudio (opcional)
+      description: "Lo que dice `docker logs estoc-studio --tail 80` en la terminal."
+      render: text

@@ -93,6 +93,8 @@ export interface Take {
   cues: Cue[] | null
   cuts: Cut[] | null
   levels: Level[] | null
+  /** Moments the microphone hit full scale while recording (0 or absent: none). */
+  clips?: number
   trace: TracePoint[] | null
   recordedAt: string
 }
@@ -386,6 +388,24 @@ export const useStudio = () => {
     return [...newest.values()]
   })
 
+  /**
+   * Where the reader left off: the first paragraph without a take after the
+   * last one recorded (quote tails are nobody's take). Opening the console
+   * there, rather than at the first paragraph, is what "seguir donde iba" means
+   * after closing the browser or coming back another day.
+   */
+  const nextToRecord = computed(() => {
+    const P = paragraphs.value
+    if (!P.length) return 0
+    const recordable = (i: number) => !quoteTails.value.has(i)
+    let last = -1
+    for (const p of P) if (takeOfParagraph(p.index)) last = p.index
+    const after = P.find(p => p.index > last && recordable(p.index) && !takeOfParagraph(p.index))
+    if (after) return after.index
+    const anyMissing = P.find(p => recordable(p.index) && !takeOfParagraph(p.index))
+    return anyMissing ? anyMissing.index : Math.max(0, last)
+  })
+
   /** Total runtime once every cut is applied — the number the rules care about. */
   const keptSeconds = computed(() =>
     inUse.value.reduce((total, t) => {
@@ -458,7 +478,7 @@ export const useStudio = () => {
     reading, session, error, load, refreshSession, patchTake, deleteTake,
     takes, quotes, groups, sections, lines, paragraphs, paragraphAt, takeOfParagraph, takesOfParagraph, quoteTails,
     quoteOfParagraph, firedQuotes, figureEvents, figureTake, figureName,
-    speakerLabel, saysTheName, turnsToRedo,
+    speakerLabel, saysTheName, turnsToRedo, nextToRecord,
     keptSeconds, overBudget,
     colourOf, quoteById, groupOfQuote, groupDuration, lineAt, positionAt,
   }
