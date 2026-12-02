@@ -162,10 +162,19 @@ body {{margin: 0; padding: 0; font-family: {familia}; font-size: {cuerpo}pt; lin
 p {{margin-top: 0; margin-bottom: 0;}}
 h2 {{margin: {interlinea * 1.2:.1f}pt 0 {interlinea * 0.6:.1f}pt 0; text-align: center; font-weight: normal;}}
 p.centro {{text-align: center;}}
+p.cita {{margin-top: {interlinea * 0.4:.1f}pt; margin-bottom: {interlinea * 0.4:.1f}pt; margin-left: {SANGRIA_CITA:.1f}pt; margin-right: {SANGRIA_CITA:.1f}pt; text-align: left;}}
 """
 
 
 VINETAS = ("•", "◦", "▪", "‣")
+
+
+# Sangría, en puntos, que lleva a cada lado una cita marcada por el lector. Un
+# valor fijo e igual para todas, como en el libro: así se reconoce la voz
+# citada frente al texto del autor, sin depender de la geometría del PDF. Tiene
+# que ser mayor que la sangría de primera línea de un párrafo normal (unos
+# 30 pt en este libro), o la cita se vería menos adentrada que el texto.
+SANGRIA_CITA = 42.0
 
 
 def _unir(ls) -> str:
@@ -179,36 +188,93 @@ def _unir(ls) -> str:
     return cuerpo
 
 
-# Una cita en bloque (el libro la pone más pequeña y entrada): en el video se
-# nota menos que en la página, así que se entra más y se separa del texto.
-CITA_MENOR = 0.93          # más pequeña que esto respecto al cuerpo: es una cita
-CITA_IZQ, CITA_DER = 18.0, 24.0   # puntos de más a la izquierda, y a la derecha
+# Una cita en bloque que el libro imprime más pequeña (sin que nadie la marque):
+# por debajo de esta proporción del cuerpo, un párrafo es una cita.
+CITA_MENOR = 0.93
 
 
-def _bloque(ls, x0_texto, centro, cita: dict | None = None) -> str:
+def _bloque(ls, x0_texto, x1_texto, centro, cuerpo_pt, interlinea: float = 0.0,
+            impresa: bool = False, antes: float = 0.0, despues: float = 0.0) -> str:
     """Un bloque de texto con la sangría, el margen y el centrado que tenía en
-    la página; si es una cita en bloque, a su tamaño y más entrada."""
+    la página. Una cita va sangrada a ambos lados y en su letra: la que marcó
+    el lector (estilo_cita, con sus versos) y la que el libro ya imprime más
+    pequeña (`impresa`, prosa justificada como en la página). `antes` y
+    `despues` la separan del texto que la rodea."""
     primera, resto = ls[0], ls[1:]
+
+    # Una cita que el lector marcó se compone como en el libro: sangrada a
+    # ambos lados y en su propia letra (más pequeña), que es la señal visual de
+    # que la voz no es la del autor sino la de quien se cita. El texto fluye y
+    # se parte por el ancho del bloque como en el libro, con la sangría intacta
+    # en cada línea de continuación — no se mete <br> por cada línea física del
+    # PDF, que partía una misma oración en dos.
+    if any(getattr(l, "cita_estilo", False) for l in ls):
+        # El tamaño propio de la cita, un punto por debajo del cuerpo cuando el
+        # PDF no lo marca más pequeño (en este libro las citas miden lo mismo
+        # que el cuerpo en los metadatos, aunque en la página se vean menores).
+        tam = statistics.median(l.tam for l in ls)
+        if tam >= cuerpo_pt - 0.3:
+            tam = cuerpo_pt * 0.9
+        # El texto fluye y se parte por el ancho, salvo entre dos renglones de
+        # cita distintos: una línea del PDF que cierra con punto (o ! ?) y va
+        # seguida de otra es un renglón propio del poema, no una continuación
+        # por ancho, así que lleva un salto. Lo demás se une y se rejustifica.
+        cuerpo = ""
+        for i, l in enumerate(ls):
+            frag = (l.html or h.escape(l.texto, quote=False)).strip()
+            if i == 0:
+                cuerpo = frag
+                continue
+            # La línea anterior, sin cierres de comillas/paréntesis, para ver
+            # si cerró una oración: «…curvarse.» termina renglón; «…espacio-»
+            # continúa por ancho; «…recto (en el espacio-» también.
+            prev = ls[i - 1].texto.rstrip().rstrip("»”\")")
+            if cuerpo.endswith("-") and not cuerpo.endswith(" -"):
+                cuerpo += frag                       # palabra partida por guion
+            elif prev.endswith((".", "!", "?")):
+                cuerpo += "<br>" + frag               # renglón de cita propio
+            else:
+                cuerpo += " " + frag                  # continúa la misma oración
+        # Todo en el style inline: en la columna real la regla .cita del CSS no
+        # bastó para sangrar (el margen quedaba en cero), así que el margen va
+        # aquí, donde PyMuPDF Story sí lo aplica.
+        return (f'<p class="cita" style="margin-left: {SANGRIA_CITA:.1f}pt; '
+                f'margin-right: {SANGRIA_CITA:.1f}pt; font-size: {tam:.1f}pt'
+                f'{_espacio_cita(tam, cuerpo_pt, interlinea, antes, despues)}">{cuerpo}</p>')
+
+    if impresa:
+        # Prosa citada que el libro ya imprime menor: a su tamaño, con la misma
+        # sangría a ambos lados que las marcadas, justificada como en la página.
+        tam = statistics.median(l.tam for l in ls)
+        return (f'<p style="margin-left: {SANGRIA_CITA:.1f}pt; margin-right: {SANGRIA_CITA:.1f}pt; '
+                f'font-size: {tam:.1f}pt{_espacio_cita(tam, cuerpo_pt, interlinea, antes, despues)}">'
+                f'{_unir(ls)}</p>')
+
     cuerpo = _unir(ls)
-    if not cita and not resto and abs((primera.x0 + primera.x1) / 2 - centro) < 14 and primera.x0 > x0_texto + 24:
+    if not resto and abs((primera.x0 + primera.x1) / 2 - centro) < 14 and primera.x0 > x0_texto + 24:
         return f'<p class="centro">{cuerpo}</p>'
     cuerpo_x = min(l.x0 for l in resto) if resto else x0_texto
     margen = max(0.0, cuerpo_x - x0_texto)
     sangria = primera.x0 - cuerpo_x
-    estilo = f"margin-left: {margen + (CITA_IZQ if cita else 0):.1f}pt; text-indent: {sangria:.1f}pt"
-    if cita:
-        estilo += (f"; margin-right: {CITA_DER:.1f}pt; font-size: {cita['tam']:.1f}pt; "
-                   f"line-height: {cita['interlinea']:.1f}pt; margin-top: {cita['antes']:.1f}pt; "
-                   f"margin-bottom: {cita['despues']:.1f}pt")
-    return f'<p style="{estilo}">{cuerpo}</p>'
+    return f'<p style="margin-left: {margen:.1f}pt; text-indent: {sangria:.1f}pt">{cuerpo}</p>'
 
 
-def _parrafos(lineas, abre, x0_texto, x1_texto, cuerpo_pt: float = 0.0, interlinea: float = 0.0):
+def _espacio_cita(tam, cuerpo_pt, interlinea, antes, despues) -> str:
+    """El interlineado de una cita, proporcional a su letra, y su separación
+    del texto de alrededor, como estilo en línea (el que Story sí aplica)."""
+    if not interlinea or not cuerpo_pt:
+        return ""
+    return (f"; line-height: {interlinea * tam / cuerpo_pt:.1f}pt; "
+            f"margin-top: {antes:.1f}pt; margin-bottom: {despues:.1f}pt")
+
+
+def _parrafos(lineas, abre, x0_texto, x1_texto, cuerpo_pt, interlinea: float = 0.0):
     """Los párrafos como los ve el estudio (marcas.json), con su HTML.
 
     Cada párrafo empieza donde marcas.json pone la sangría; los pies de figura
     no se leen como texto y no entran. La sangría, el margen de las listas y
-    lo centrado salen de dónde estaba cada línea en la página."""
+    lo centrado salen de dónde estaba cada línea en la página. `cuerpo_pt` es
+    el tamaño del texto normal, para las citas marcadas por el lector."""
     grupos, actual = [], None
     for i, l in enumerate(lineas):
         if abre[i]:
@@ -228,24 +294,27 @@ def _parrafos(lineas, abre, x0_texto, x1_texto, cuerpo_pt: float = 0.0, interlin
         if ls[0].tipo == "titulo":
             html = f'<h2 style="font-size: {tam:.1f}pt">{_unir(ls)}</h2>'
         else:
-            # Un párrafo de lista puede traer varios puntos (•): cada uno es un
-            # bloque, con su viñeta colgando a la izquierda como en el libro.
+            # Un párrafo se parte en bloques en cada viñeta (•) de una lista y
+            # en cada cambio entre texto normal y una cita marcada, para que la
+            # cita sea su propio bloque con su estilo.
             items, actual = [], []
             for l in ls:
-                if actual and l.texto.lstrip().startswith(VINETAS):
+                nueva = l.texto.lstrip().startswith(VINETAS)
+                cambia_cita = actual and getattr(l, "cita_estilo", False) != getattr(actual[-1], "cita_estilo", False)
+                if actual and (nueva or cambia_cita):
                     items.append(actual)
                     actual = []
                 actual.append(l)
             items.append(actual)
-            cita = None
-            if cuerpo_pt and tam < cuerpo_pt * CITA_MENOR:
-                cita = {"tam": tam, "interlinea": interlinea * tam / cuerpo_pt}
+            # Una cita impresa más pequeña: todo el párrafo, aunque nadie la marcara.
+            impresa = bool(cuerpo_pt) and tam < cuerpo_pt * CITA_MENOR
             bloques = []
             for k, item in enumerate(items):
-                if cita:
-                    cita.update(antes=interlinea * 0.5 if k == 0 else 0.0,
-                                despues=interlinea * 0.5 if k == len(items) - 1 else 0.0)
-                bloques.append(_bloque(item, x0_texto, centro, cita))
+                cita = impresa or any(getattr(l, "cita_estilo", False) for l in item)
+                bloques.append(_bloque(
+                    item, x0_texto, x1_texto, centro, cuerpo_pt, interlinea, impresa,
+                    antes=interlinea * 0.5 if cita and (k == 0 or not impresa) else 0.0,
+                    despues=interlinea * 0.5 if cita and (k == len(items) - 1 or not impresa) else 0.0))
             html = "".join(bloques)
         out.append({"n": g["n"], "dicho": dicho, "html": partir(html)})
     return out
