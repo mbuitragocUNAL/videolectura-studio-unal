@@ -275,7 +275,12 @@ function onKey(e: KeyboardEvent) {
       @update:open="notice = null"
     />
 
-    <section v-if="scope !== 'render'" class="px-5 pt-4">
+    <!-- Grabar shows the paragraph as the video will; the tracks only help
+         once there is something to cut (Montar). -->
+    <section v-if="scope === 'lectura'" class="px-5 pt-4">
+      <VideoPreview :paragraph="transport.paragraph.value" />
+    </section>
+    <section v-else-if="scope === 'montaje'" class="px-5 pt-4">
       <ScoreSystem
         :head="state.f"
         :seconds="projected"

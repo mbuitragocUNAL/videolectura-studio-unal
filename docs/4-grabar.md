@@ -32,7 +32,10 @@ duración montada, si el video ya está) y se marca con ✓ cuando está listo. 
 lado, **Ayuda** y la **apariencia**: claro, oscuro o como el sistema.
 
 A la izquierda, el pasaje en párrafos, con una marca en los que ya tienen toma.
-Arriba, la línea de tiempo de la lectura: secciones, citas, figuras y tus tomas.
+Arriba, la **vista previa**: el párrafo elegido tal como se verá en el video al
+empezar a leerlo (con la figura fija a la derecha si la hay) y, al lado, qué pasa
+en él: una figura que sale con su pie, una cita que disparas con `N`. La línea de
+tiempo con las pistas está en Montar.
 A la derecha, el panel de grabación, las citas y las secciones.
 
 Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación se
