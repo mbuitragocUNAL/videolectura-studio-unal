@@ -246,7 +246,7 @@ const overBudget = computed(() => total.value > 25 * 60)
            the video. Saying so beats letting the folder quietly fill up. -->
       <button
         v-if="superseded.length"
-        class="normal-case tracking-normal text-[10.5px] text-score-dim hover:text-white underline underline-offset-2"
+        class="normal-case tracking-normal text-[10.5px] text-score-dim hover:text-highlighted underline underline-offset-2"
         :class="missing.length ? 'ml-2' : 'ml-auto'"
         :disabled="purging"
         :title="superseded.map(t => t.label).join('\n')"
@@ -328,7 +328,7 @@ const overBudget = computed(() => total.value > 25 * 60)
             title="la toma siguiente"
             @click="stepTake(1)"
           />
-          <span class="tabular text-[12px] text-white">{{ clock(time) }}</span>
+          <span class="tabular text-[12px] text-highlighted">{{ clock(time) }}</span>
           <span class="tabular text-[11px] text-score-faint">/ {{ clock(total) }}</span>
           <span v-if="current" class="text-[11px] text-score-dim truncate">
             {{ current.label }}

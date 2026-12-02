@@ -128,8 +128,8 @@ watch(() => props.selected, async () => {
         :data-selected="row.paragraph.index === selected"
         class="group flex gap-2.5 px-2 py-1.5 rounded-[5px] cursor-pointer transition-colors"
         :class="row.paragraph.index === selected
-          ? 'bg-white/[0.07]'
-          : 'hover:bg-white/[0.03]'"
+          ? 'bg-score-tint/[0.07]'
+          : 'hover:bg-score-tint/[0.03]'"
         @click="emit('select', row.paragraph.index)"
       >
         <!-- number and state: what is done, at a glance, down the whole list -->
@@ -155,18 +155,18 @@ watch(() => props.selected, async () => {
         <p
           class="flex-1 min-w-0 font-serif text-[15px] leading-[1.5]"
           :class="row.paragraph.index === selected
-            ? 'text-white'
-            : row.tail ? 'text-[#565e6c] italic'
-              : row.take ? 'text-[#6b7484]' : 'text-[#98a2b0]'"
+            ? 'text-highlighted'
+            : row.tail ? 'text-score-tail italic'
+              : row.take ? 'text-score-done' : 'text-score-read'"
         >
           <span
             v-if="row.quote"
-            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-bg"
+            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on"
             :style="{ background: studio.colourOf(row.quote.personaje) }"
           >{{ studio.firedQuotes.value.has(row.quote.clip) ? '✓' : '▶ N' }} ·
             {{ row.quote.personaje }}</span><span
             v-if="row.label && !row.saysName"
-            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle bg-[var(--color-voice-zenon)] text-score-bg"
+            class="inline-block font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle bg-[var(--color-voice-zenon)] text-score-on"
           >di «{{ row.label }}.» y luego N</span><span
             v-for="name in row.fixed"
             :key="name"
@@ -260,7 +260,7 @@ watch(() => props.selected, async () => {
         <div
           v-if="fig.modo === 'pie'"
           class="group flex gap-2.5 px-2 py-1.5 rounded-[5px] cursor-pointer transition-colors"
-          :class="figureChosen(fig.figura) ? 'bg-white/[0.07]' : 'hover:bg-white/[0.03]'"
+          :class="figureChosen(fig.figura) ? 'bg-score-tint/[0.07]' : 'hover:bg-score-tint/[0.03]'"
           @click="chooseFigure(row.paragraph.index, fig.figura)"
         >
           <div class="shrink-0 w-[52px] pt-[3px] flex items-start gap-1">
@@ -278,9 +278,9 @@ watch(() => props.selected, async () => {
 
           <p
             class="flex-1 min-w-0 font-serif text-[15px] leading-[1.5] italic"
-            :class="figureChosen(fig.figura) ? 'text-white' : 'text-[#98a2b0]'"
+            :class="figureChosen(fig.figura) ? 'text-highlighted' : 'text-score-read'"
           >
-            <span class="not-italic font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-bg bg-[var(--color-voice-whitehead)] uppercase">{{ fig.nombre }}</span>
+            <span class="not-italic font-sans text-[10px] font-bold px-[6px] py-px rounded-[4px] mr-1.5 align-middle text-score-on bg-[var(--color-voice-whitehead)] uppercase">{{ fig.nombre }}</span>
             <template v-if="studio.figureTake(fig.figura)">
               Primera mención: grabada aparte, a pantalla completa con su pie, después del
               párrafo. Al volver, el render pone la flecha.

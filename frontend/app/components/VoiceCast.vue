@@ -374,7 +374,7 @@ const busyClip = (clip: string) => running.value && job.value?.tipo === 'generar
                  title="Escuchar" @click="play(clipUrl(c.clip))" />
         <UButton v-if="motorOf(name) !== 'manual' && config.voces[name]?.voz" size="xs" variant="ghost" class="shrink-0"
                  icon="i-lucide-refresh-cw" :disabled="running" title="Rehacer este clip" @click="generate([c.clip])" />
-        <label class="shrink-0 cursor-pointer text-score-dim hover:text-white px-1" title="Subir un audio propio">
+        <label class="shrink-0 cursor-pointer text-score-dim hover:text-highlighted px-1" title="Subir un audio propio">
           <UIcon :name="uploadingClip === c.clip ? 'i-lucide-loader-circle' : 'i-lucide-upload'"
                  class="size-3.5" :class="uploadingClip === c.clip && 'animate-spin'" />
           <input type="file" accept="audio/*" class="hidden" :disabled="!!uploadingClip" @change="upload(c.clip, $event)">

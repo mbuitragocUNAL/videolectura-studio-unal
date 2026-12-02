@@ -4,7 +4,7 @@
 
 ## El montaje (opcional)
 
-En la consola, **Montaje** edita una toma a la vez. Casi nunca hace falta: el
+En la consola, el paso **2 · Montar** edita una toma a la vez. Casi nunca hace falta: el
 render ya recorta los silencios. Sirve para quitar un tropiezo sin volver a
 grabar el párrafo.
 
@@ -30,7 +30,7 @@ Un corte que se tragaría una cita se rechaza: ese silencio es donde suena la ci
 
 ## El render
 
-En **Render**, el resumen dice cuántas tomas hay y cuánto dura el montaje,
+En el paso **3 · Renderizar**, el resumen dice cuántas tomas hay y cuánto dura el montaje,
 con un aviso si se sale de los 5–25 minutos. **Montar el video** lo arranca; la
 barra muestra en qué va, y la consola sigue usable mientras tanto.
 

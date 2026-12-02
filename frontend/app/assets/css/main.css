@@ -12,6 +12,16 @@
   --color-score-faint: #4a525c;
   --color-signal:      #f5f749;
 
+  /* What the dark theme hard-wired, as tokens a light theme can redefine. */
+  --color-score-tint:  #ffffff;   /* hover and selection washes, used at 3–8 % */
+  --color-score-on:    #0d0f12;   /* text on a coloured chip: dark in both themes */
+  --color-score-read:  #98a2b0;   /* a paragraph still to record */
+  --color-score-done:  #6b7484;   /* a paragraph already recorded */
+  --color-score-tail:  #565e6c;   /* the tail of a quote, nobody's take */
+  --color-score-block: #1d232b;   /* a take on the timeline */
+  --color-score-block-edge: #2a323c;
+  --color-score-rule:  rgba(255, 255, 255, .018);  /* the ruled-paper grid */
+
   --color-voice-socrates:  #ff9f45;
   --color-voice-glaucon:   #45d98a;
   --color-voice-russell:   #a98bff;
@@ -20,13 +30,12 @@
   --color-voice-zenon:     #ff5470;
 }
 
-/* The studio is dark by construction, so `colorMode` is off and Nuxt UI never
-   gets its `.dark` class. That leaves its *light* palette in force, and every
-   token not overridden here keeps a light-mode value — which is how an alert
-   title ended up near-black on a near-black page. The set below is therefore
-   the complete one Nuxt UI defines, not a convenient subset: leave a token out
-   and some component nobody has looked at yet renders for a white page. */
-:root {
+/* Dark is the studio's own look and the default; light and «sistema» are the
+   reader's choice (ThemeMenu.vue). The sets below are the complete ones Nuxt UI
+   defines, not a convenient subset: leave a token out and some component nobody
+   has looked at yet renders with the other theme's value — which is how an
+   alert title once ended up near-black on a near-black page. */
+:root, html.dark {
   --ui-bg: var(--color-score-bg);
   --ui-bg-muted: var(--color-score-stave);
   --ui-bg-elevated: var(--color-score-grid);
@@ -57,16 +66,67 @@
   --ui-success: #5fe3a1;
 }
 
+/* Light: the same score on paper. Greys keep their order (faint < dim <
+   text), the characters' colours drop a step so they still read on white, and
+   the playhead turns from yellow to a dark amber, the only colour that is not a
+   voice. Ink on coloured chips stays dark. */
+html.light {
+  --color-score-bg:    #f5f6f8;
+  --color-score-stave: #ffffff;
+  --color-score-grid:  #e2e6eb;
+  --color-score-edge:  #cbd2da;
+  --color-score-dim:   #59626d;
+  --color-score-faint: #8a939d;
+  --color-signal:      #8f6400;
+
+  --color-voice-socrates:  #c96a0e;
+  --color-voice-glaucon:   #178a50;
+  --color-voice-russell:   #6a4fe0;
+  --color-voice-whitehead: #1a72c4;
+  --color-voice-wikipedia: #66707d;
+  --color-voice-zenon:     #cc2d4b;
+
+  --color-score-tint:  #0b0d10;
+  --color-score-read:  #2f3741;
+  --color-score-done:  #7c858f;
+  --color-score-tail:  #a3abb4;
+  --color-score-block: #e4e8ed;
+  --color-score-block-edge: #c6cdd5;
+  --color-score-rule:  rgba(11, 13, 16, .035);
+
+  --ui-bg: var(--color-score-bg);
+  --ui-bg-muted: #eef0f3;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: var(--color-score-grid);
+  --ui-bg-inverted: #15181d;
+
+  --ui-border: var(--color-score-grid);
+  --ui-border-muted: var(--color-score-grid);
+  --ui-border-accented: var(--color-score-edge);
+  --ui-border-inverted: #15181d;
+
+  --ui-text-dimmed: var(--color-score-faint);
+  --ui-text-muted: var(--color-score-dim);
+  --ui-text-toned: #3a434e;
+  --ui-text: #1a1f26;
+  --ui-text-highlighted: #0b0d10;
+  --ui-text-inverted: #ffffff;
+
+  --ui-error: #c4233f;
+  --ui-warning: #9a5800;
+  --ui-success: #157a46;
+}
+
 html, body, #__nuxt {
   height: 100%;
   background: var(--color-score-bg);
-  color: #eef1f4;
+  color: var(--ui-text);
 }
 
 body {
   /* One hairline grid under everything: the score is ruled paper. */
   background-image: repeating-linear-gradient(
-    90deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 64px
+    90deg, var(--color-score-rule) 0 1px, transparent 1px 64px
   );
 }
 

@@ -72,11 +72,12 @@ const grupos = computed(() => {
 <template>
   <div class="min-h-screen px-8 py-8 max-w-[880px] mx-auto">
     <div class="flex items-center gap-3 mb-8">
-      <NuxtLink to="/" class="text-score-dim hover:text-white text-sm flex items-center gap-1">
+      <NuxtLink to="/" class="text-score-dim hover:text-highlighted text-sm flex items-center gap-1">
         <UIcon name="i-lucide-arrow-left" class="size-4" /> Estudio
       </NuxtLink>
       <div class="flex-1" />
       <HelpMenu pantalla="Lecturas" :aviso="error || null" />
+      <ThemeMenu />
       <UButton to="/preparar" icon="i-lucide-plus" color="primary" variant="solid">Nueva lectura</UButton>
     </div>
 
@@ -85,7 +86,7 @@ const grupos = computed(() => {
       Cada lectura es una carpeta en <code>lecturas/</code> con su <code>lectura.toml</code>, sus
       páginas y sus tomas.
       <template v-if="!enLaLista && carpetaActiva">
-        Ahora se graba <b class="text-white">{{ carpetaActiva }}</b>, que está fuera de esa carpeta.
+        Ahora se graba <b class="text-highlighted">{{ carpetaActiva }}</b>, que está fuera de esa carpeta.
       </template>
     </p>
 

@@ -28,10 +28,10 @@ coordenada en la que coinciden líneas, citas, secciones y tomas.
 
 | Scope | Para qué |
 |---|---|
-| **Lectura** | Teleprompter y transporte. Es la superficie que se usa hablando. |
-| **Montaje** | Las tomas como material: recortar, nombrar, descartar. |
-| **Render** | Lanza ffmpeg y sigue su progreso. |
-| **`/presentador`** | La ventana que se graba. Sin una sola pieza de interfaz. |
+| **1 · Grabar** | Teleprompter y transporte. Es la superficie que se usa hablando. |
+| **2 · Montar** | Las tomas como material: recortar, nombrar, descartar. Opcional. |
+| **3 · Renderizar** | Lanza ffmpeg y sigue su progreso. |
+| **`/presentador`** | La ventana desde la que se lee. Sin una sola pieza de interfaz. |
 | **`/lecturas`**, **`/preparar`** | Elegir, crear y preparar lecturas mirando el libro. |
 
 ## Cómo se graba

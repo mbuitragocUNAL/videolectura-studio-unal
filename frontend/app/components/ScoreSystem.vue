@@ -234,7 +234,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       class="absolute -top-[15px] right-0 z-20 flex items-center gap-2 text-[10px] text-score-faint"
     >
       <span class="tabular">{{ (span * 100).toFixed(1) }}% de la tira</span>
-      <button class="text-score-dim hover:text-white underline underline-offset-2" @click="fit()">
+      <button class="text-score-dim hover:text-highlighted underline underline-offset-2" @click="fit()">
         ver todo
       </button>
     </div>
@@ -278,7 +278,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
         :key="s.linea"
         class="absolute top-[3px] bottom-[3px] border-l-2 pl-[7px] flex items-center overflow-hidden whitespace-nowrap text-[10.5px]"
         :class="head >= s.f && head < s.end
-          ? 'border-signal text-white bg-signal/5'
+          ? 'border-signal text-highlighted bg-signal/5'
           : 'border-score-edge text-score-dim'"
         :style="{ left: `${at(s.f)}%`, width: `${widthOf(s.end - s.f)}%` }"
         :title="s.titulo"
@@ -293,7 +293,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       <div
         v-for="b in takeBlocks"
         :key="b.take.id"
-        class="absolute top-[5px] bottom-[5px] rounded-[2px] bg-[#1d232b] border border-[#2a323c] overflow-hidden cursor-pointer hover:border-score-faint"
+        class="absolute top-[5px] bottom-[5px] rounded-[2px] bg-score-block border border-score-block-edge overflow-hidden cursor-pointer hover:border-score-faint"
         :style="{ left: `${at(b.from)}%`, width: `${leastWidth(b.to - b.from)}%` }"
         :title="`${b.take.label || 'toma ' + b.take.id} · ${clock(b.kept)}`"
         @mousedown.stop
@@ -326,7 +326,7 @@ const leastWidth = (f: number) => Math.max(widthOf(f), 0.25)
       <div
         v-for="b in quoteBlocks"
         :key="b.quote.clip"
-        class="absolute top-[5px] bottom-[5px] rounded-[2px] flex items-center px-1.5 text-[9.5px] font-semibold tabular text-score-bg overflow-hidden whitespace-nowrap"
+        class="absolute top-[5px] bottom-[5px] rounded-[2px] flex items-center px-1.5 text-[9.5px] font-semibold tabular text-score-on overflow-hidden whitespace-nowrap"
         :style="{
           left: `${at(b.from)}%`,
           width: `${leastWidth(b.to - b.from)}%`,

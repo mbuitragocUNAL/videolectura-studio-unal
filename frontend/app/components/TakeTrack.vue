@@ -299,7 +299,7 @@ function cutLength(c: Cut) {
         @mousedown="grabCut($event, index, 'to')"
       />
       <button
-        class="absolute -top-[1px] left-1/2 -translate-x-1/2 px-1 rounded-b-[2px] bg-[var(--color-voice-zenon)] text-score-bg text-[9px] leading-[13px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
+        class="absolute -top-[1px] left-1/2 -translate-x-1/2 px-1 rounded-b-[2px] bg-[var(--color-voice-zenon)] text-score-on text-[9px] leading-[13px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
         title="quitar el corte"
         @mousedown.stop
         @click.stop="emit('uncut', index)"
@@ -328,7 +328,7 @@ function cutLength(c: Cut) {
       :title="`${cueLabel(b.cue)} · ${(b.to - b.from).toFixed(1)} s`"
     >
       <span
-        class="absolute bottom-0 left-0 px-0.5 text-[8px] font-bold tabular text-score-bg rounded-t-[2px]"
+        class="absolute bottom-0 left-0 px-0.5 text-[8px] font-bold tabular text-score-on rounded-t-[2px]"
         :style="{ background: cueColour(b.cue) }"
       >{{ b.cue.quote.slice(0, 2) }}</span>
     </div>

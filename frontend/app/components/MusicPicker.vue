@@ -85,7 +85,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60))
                    class="flex-1 min-w-0" @update:model-value="choose" />
       <UButton v-if="music.archivo" size="xs" variant="ghost"
                :icon="playing ? 'i-lucide-square' : 'i-lucide-play'" title="Escuchar" @click="preview" />
-      <label class="shrink-0 cursor-pointer text-score-dim hover:text-white px-1" title="Subir una pista">
+      <label class="shrink-0 cursor-pointer text-score-dim hover:text-highlighted px-1" title="Subir una pista">
         <UIcon :name="uploading ? 'i-lucide-loader-circle' : 'i-lucide-upload'" class="size-4"
                :class="uploading && 'animate-spin'" />
         <input type="file" accept="audio/*" class="hidden" :disabled="uploading" @change="upload">

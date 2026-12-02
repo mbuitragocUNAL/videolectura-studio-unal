@@ -497,7 +497,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 <template>
   <div class="h-screen flex flex-col overflow-hidden">
     <header class="flex items-center gap-4 px-5 py-3 border-b border-score-grid">
-      <NuxtLink to="/lecturas" class="text-score-dim hover:text-white text-sm flex items-center gap-1">
+      <NuxtLink to="/lecturas" class="text-score-dim hover:text-highlighted text-sm flex items-center gap-1">
         <UIcon name="i-lucide-arrow-left" class="size-4" /> Lecturas
       </NuxtLink>
       <div class="w-px h-5 bg-score-edge" />
@@ -505,6 +505,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
       <div class="text-score-dim text-sm truncate">{{ videoTitle }}</div>
       <div class="flex-1" />
       <HelpMenu pantalla="Preparar" :aviso="error || null" />
+      <ThemeMenu />
       <span v-if="analysing" class="text-[11px] text-score-dim flex items-center gap-1">
         <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" /> analizando
       </span>
@@ -531,7 +532,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <div class="flex flex-col gap-1">
             <button v-for="b in shelf" :key="b.nombre"
                     class="text-left px-2.5 py-1.5 rounded-[4px] border text-[13px] truncate"
-                    :class="bookName === b.nombre ? 'border-signal/60 bg-score-stave text-white' : 'border-score-grid text-score-dim hover:text-white'"
+                    :class="bookName === b.nombre ? 'border-signal/60 bg-score-stave text-highlighted' : 'border-score-grid text-score-dim hover:text-highlighted'"
                     @click="chooseShelfBook(b.nombre)">
               <UIcon name="i-lucide-book" class="size-3.5 mr-1 align-[-2px]" />{{ b.nombre }}
             </button>
@@ -540,7 +541,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               <UIcon name="i-lucide-book" class="size-3.5 mr-1 align-[-2px]" />{{ bookName }}
               <span class="text-score-dim">(fuera del estante)</span>
             </div>
-            <label class="mt-1 inline-flex items-center gap-2 text-[12px] text-score-dim hover:text-white cursor-pointer">
+            <label class="mt-1 inline-flex items-center gap-2 text-[12px] text-score-dim hover:text-highlighted cursor-pointer">
               <UIcon :name="uploading ? 'i-lucide-loader-circle' : 'i-lucide-upload'" class="size-4" :class="uploading && 'animate-spin'" />
               Subir un PDF
               <input type="file" accept="application/pdf" class="hidden" @change="upload">
@@ -556,7 +557,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <div class="max-h-[220px] overflow-y-auto border border-score-grid rounded-[4px] mb-2">
             <button v-for="c in chapters" :key="`${c.titulo}${c.pagina}`"
                     class="w-full text-left px-2.5 py-1 text-[12.5px] flex gap-2 hover:bg-score-stave"
-                    :class="chosenChapter === c ? 'bg-score-stave text-white' : 'text-score-dim'"
+                    :class="chosenChapter === c ? 'bg-score-stave text-highlighted' : 'text-score-dim'"
                     :style="{ paddingLeft: `${10 + (c.nivel - 1) * 14}px` }"
                     @click="chooseChapter(c)">
               <span class="flex-1 truncate">{{ c.titulo }}</span>
@@ -579,7 +580,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           <div class="flex flex-col gap-0.5 mb-2">
             <div v-for="s in analysis.secciones" :key="s.i" class="flex items-center gap-1 group">
               <span class="flex-1 truncate text-[12.5px]"
-                    :class="s.i >= analysis.desde && s.i <= analysis.hasta ? 'text-white' : 'text-score-faint line-through'">
+                    :class="s.i >= analysis.desde && s.i <= analysis.hasta ? 'text-highlighted' : 'text-score-faint line-through'">
                 {{ s.t }}
               </span>
               <UButton size="xs" variant="ghost" class="opacity-50 group-hover:opacity-100" title="empezar en esta sección"
@@ -632,7 +633,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               <span v-for="x in fixedOf(f.nombre)" :key="x.index"
                     class="text-[11px] px-1.5 py-0.5 rounded-[3px] bg-score-stave border border-score-edge flex items-center gap-1">
                 «{{ fixedLabel(x) }}…»
-                <button class="text-score-dim hover:text-white" @click="config.fija.splice(x.index, 1)">×</button>
+                <button class="text-score-dim hover:text-highlighted" @click="config.fija.splice(x.index, 1)">×</button>
               </span>
               <UButton size="xs" variant="ghost" :color="fixing === f.nombre ? 'warning' : 'neutral'" icon="i-lucide-pin"
                        @click="fixing = fixing === f.nombre ? null : f.nombre; dragRange = null; pageAnchor = null">
@@ -707,12 +708,12 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
             <UInput v-model="config.lectura.titulo" size="xs" class="w-full" />
           </div>
           <div class="mt-2 text-[12px] text-score-dim">
-            Título en YouTube (2.k):<br><b class="text-white">{{ videoTitle }}</b>
+            Título en YouTube (2.k):<br><b class="text-highlighted">{{ videoTitle }}</b>
           </div>
           <div v-if="analysis" class="mt-2 text-[12px] text-score-dim">
             Duración estimada:
             <span v-for="(s, ppm) in analysis.duracion" :key="ppm" class="mr-2"
-                  :class="fueraDeRango(s) ? 'text-[var(--ui-warning)]' : 'text-white'">
+                  :class="fueraDeRango(s) ? 'text-[var(--ui-warning)]' : 'text-highlighted'">
               {{ clock(s) }} <span class="text-score-faint">a {{ ppm }}</span>
             </span>
             <div class="text-score-faint">El lineamiento pide entre 5 y 25 minutos.</div>
@@ -737,7 +738,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
         <div class="flex items-center gap-1 px-4 py-2 border-b border-score-grid text-[11px] uppercase tracking-wider">
           <button v-for="v in (['paginas', 'texto'] as const)" :key="v"
                   class="px-3 py-1 rounded-[3px]"
-                  :class="view === v ? 'bg-white text-score-bg font-semibold' : 'text-score-dim hover:text-white'"
+                  :class="view === v ? 'bg-inverted text-inverted font-semibold' : 'text-score-dim hover:text-highlighted'"
                   @click="view = v">{{ v === 'paginas' ? 'Páginas' : 'Texto' }}</button>
           <div class="flex-1" />
           <span class="normal-case tracking-normal text-score-faint">
@@ -755,7 +756,7 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </template>
           <template v-else>
             Haz clic en la primera línea y luego en la última donde <b>{{ fixing }}</b> debe quedar fija a la derecha.
-            <span v-if="pageAnchor !== null" class="text-white">Ahora elige la última línea.</span>
+            <span v-if="pageAnchor !== null" class="text-highlighted">Ahora elige la última línea.</span>
           </template>
           <button class="underline ml-2" @click="fixing = null; dragRange = null; pageAnchor = null">cancelar</button>
         </div>
@@ -778,10 +779,10 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
               <div v-if="l.i > 0 && l.pag !== lines[l.i - 1]?.pag"
                    class="font-sans text-[10px] text-score-faint my-3 border-t border-score-grid pt-1">p. {{ l.pag }}</div>
               <div :data-i="l.i"
-                   class="relative pl-3 cursor-pointer rounded-[2px] hover:bg-white/[0.04]"
+                   class="relative pl-3 cursor-pointer rounded-[2px] hover:bg-score-tint/[0.04]"
                    :class="[
-                     analysis && (l.i < analysis.desde || l.i > analysis.hasta) ? 'text-score-faint' : 'text-[#d8dde3]',
-                     l.tipo === 'titulo' && 'font-semibold text-white mt-3',
+                     analysis && (l.i < analysis.desde || l.i > analysis.hasta) ? 'text-score-faint' : 'text-toned',
+                     l.tipo === 'titulo' && 'font-semibold text-highlighted mt-3',
                      l.tipo === 'pie' && 'italic text-[13px] text-score-dim',
                      l.i === analysis?.desde && 'ring-1 ring-[#2ba36b]',
                      l.i === analysis?.hasta && 'ring-1 ring-[#d9364f]',

@@ -360,7 +360,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
             <div class="flex-1 min-w-0 rounded-[3px] border border-score-grid bg-score-stave px-3 py-2 flex flex-col justify-center">
               <template v-if="context">
                 <p class="text-[10.5px] text-score-faint truncate">{{ context.previous.trim() || '·' }}</p>
-                <p class="text-[13px] text-white leading-snug my-0.5">
+                <p class="text-[13px] text-highlighted leading-snug my-0.5">
                   <span class="text-signal tabular text-[10px] mr-2">{{ context.here.n }}</span>
                   {{ context.here.t.trim() || '—' }}
                 </p>
@@ -431,7 +431,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
               variant="subtle"
               @click="togglePlay"
             />
-            <span class="tabular text-[12px] text-white">{{ clock(time) }}</span>
+            <span class="tabular text-[12px] text-highlighted">{{ clock(time) }}</span>
             <span class="tabular text-[11px] text-score-faint">
               / {{ clock(selected.duration) }} · montado {{ clock(editor.netTime(time)) }}
             </span>
@@ -486,10 +486,10 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
               El corte se tragaría {{ endangered.length }} cita(s) que no vuelven a sonar: muévelo.
             </span>
             <span v-else-if="selectionLines && selection" class="text-score-dim">
-              <b class="text-white tabular">{{ (selection.to - selection.from).toFixed(2) }} s</b>
+              <b class="text-highlighted tabular">{{ (selection.to - selection.from).toFixed(2) }} s</b>
               · quita de la línea
-              <b class="text-white tabular">{{ selectionLines.first.n }}</b>
-              a la <b class="text-white tabular">{{ selectionLines.last.n }}</b>
+              <b class="text-highlighted tabular">{{ selectionLines.first.n }}</b>
+              a la <b class="text-highlighted tabular">{{ selectionLines.last.n }}</b>
               <span class="text-score-faint"> · «{{ selectionLines.first.t.trim().slice(0, 52) }}…»</span>
             </span>
             <span v-else-if="!hasTrace" class="text-warning">
@@ -521,7 +521,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
                 v-for="(p, i) in proposals"
                 :key="i"
                 class="text-left rounded-[4px] px-2 py-1.5 transition-colors"
-                :class="focus === p ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]'"
+                :class="focus === p ? 'bg-score-tint/[0.08]' : 'hover:bg-score-tint/[0.04]'"
                 @click="look(p)"
                 @dblclick="accept(p)"
               >
@@ -530,7 +530,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
                     class="w-1.5 h-1.5 rounded-full shrink-0"
                     :style="{ background: p.kind === 'retake' ? 'var(--color-voice-socrates)' : 'var(--color-score-dim)' }"
                   />
-                  <span class="text-[11.5px] text-white">
+                  <span class="text-[11.5px] text-highlighted">
                     {{ p.kind === 'retake' ? 'relectura' : 'silencio' }}
                   </span>
                   <span class="ml-auto tabular text-[10.5px] text-score-dim">
@@ -579,14 +579,14 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
               <div
                 v-for="(c, i) in cuts"
                 :key="i"
-                class="group flex items-center gap-1.5 rounded-[4px] px-2 py-1 hover:bg-white/[0.04]"
+                class="group flex items-center gap-1.5 rounded-[4px] px-2 py-1 hover:bg-score-tint/[0.04]"
               >
                 <button
-                  class="flex-1 text-left tabular text-[10.5px] text-score-dim hover:text-white"
+                  class="flex-1 text-left tabular text-[10.5px] text-score-dim hover:text-highlighted"
                   @click="editor.zoomToSpan(c); seek(Math.max(0, c.from - 0.5))"
                 >
                   {{ clock(c.from) }} → {{ clock(c.to) }}
-                  <span class="text-white ml-1">−{{ (c.to - c.from).toFixed(1) }} s</span>
+                  <span class="text-highlighted ml-1">−{{ (c.to - c.from).toFixed(1) }} s</span>
                 </button>
                 <UButton
                   size="xs"
@@ -601,7 +601,7 @@ const hasTrace = computed(() => !!selected.value?.trace?.length)
 
             <div class="flex items-baseline justify-between mt-2 pt-2 border-t border-score-grid">
               <span class="text-[10px] uppercase tracking-[0.1em] text-score-faint">Neto</span>
-              <span class="tabular text-[13px] text-white">{{ clock(editor.kept.value) }}</span>
+              <span class="tabular text-[13px] text-highlighted">{{ clock(editor.kept.value) }}</span>
             </div>
           </div>
         </div>

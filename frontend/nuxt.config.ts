@@ -28,10 +28,17 @@ export default defineNuxtConfig({
   },
 
   ui: {
-    // The score is dark by construction; a light mode would fight the
-    // presentation window rather than help it.
-    colorMode: false,
     theme: { colors: ['primary', 'error', 'warning', 'success', 'neutral'] },
+  },
+
+  // Dark is the studio's own look and stays the default; the reader can pick
+  // light or follow the system (ThemeMenu.vue), and the choice is remembered
+  // in this browser. The presentation window paints its own white page and is
+  // not affected.
+  colorMode: {
+    preference: 'dark',
+    fallback: 'dark',
+    storageKey: 'videolectura-tema',
   },
 
   app: {

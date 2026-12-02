@@ -58,20 +58,20 @@ watch(current, async () => {
         :data-current="current?.clip === row.quote.clip"
         class="w-full flex items-center gap-2 px-1.5 py-1 rounded-[4px] text-left transition-colors"
         :class="current?.clip === row.quote.clip
-          ? 'bg-white/[0.08]'
-          : 'hover:bg-white/[0.04]'"
+          ? 'bg-score-tint/[0.08]'
+          : 'hover:bg-score-tint/[0.04]'"
         :disabled="row.paragraph < 0"
         :title="row.quote.texto"
         @click="row.paragraph >= 0 && emit('select', row.paragraph)"
       >
         <span
-          class="w-[18px] shrink-0 text-center text-[9px] font-bold rounded-[3px] text-score-bg tabular"
+          class="w-[18px] shrink-0 text-center text-[9px] font-bold rounded-[3px] text-score-on tabular"
           :style="{ background: studio.colourOf(row.quote.personaje) }"
         >{{ row.quote.clip.slice(0, 2) }}</span>
 
         <span
           class="flex-1 min-w-0 truncate text-[11.5px]"
-          :class="current?.clip === row.quote.clip ? 'text-white' : 'text-score-dim'"
+          :class="current?.clip === row.quote.clip ? 'text-highlighted' : 'text-score-dim'"
         >{{ row.quote.personaje }}</span>
 
         <span class="tabular text-[10px] text-score-faint shrink-0">

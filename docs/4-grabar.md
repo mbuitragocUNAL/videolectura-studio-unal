@@ -25,6 +25,11 @@ sin usarse.
 
 ## La consola
 
+Arriba, los tres pasos de la consola, en orden: **1 · Grabar**, **2 · Montar**
+(opcional) y **3 · Renderizar**. Cada uno dice cómo va (párrafos grabados,
+duración montada, si el video ya está) y se marca con ✓ cuando está listo. Al
+lado, **Ayuda** y la **apariencia**: claro, oscuro o como el sistema.
+
 A la izquierda, el pasaje en párrafos, con una marca en los que ya tienen toma.
 Arriba, la línea de tiempo de la lectura: secciones, citas, figuras y tus tomas.
 A la derecha, el panel de grabación, las citas y las secciones.

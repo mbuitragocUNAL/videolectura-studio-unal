@@ -21,11 +21,44 @@ const scope = computed<Scope>({
     : 'lectura'),
   set: v => router.replace({ query: { ...route.query, scope: v } }),
 })
-const scopes: { value: Scope; label: string; icon: string }[] = [
-  { value: 'lectura', label: 'Lectura', icon: 'i-lucide-book-open' },
-  { value: 'montaje', label: 'Montaje', icon: 'i-lucide-scissors' },
-  { value: 'render', label: 'Render', icon: 'i-lucide-clapperboard' },
-]
+/** Where the last render stands, for the third step's line. */
+interface RenderJob { state: 'queued' | 'running' | 'done' | 'failed'; progress: number; duration?: number }
+const lastRender = ref<RenderJob | null>(null)
+async function loadRender() {
+  try {
+    const jobs = await $fetch<RenderJob[]>('/api/renders')
+    lastRender.value = jobs.length ? jobs[jobs.length - 1]! : null
+  } catch { /* no renders yet, or no reading: the step just says so */ }
+}
+watch(() => route.query.scope, () => void loadRender())
+
+/** Grabar → Montar → Renderizar: what each step is for, and where it stands. */
+const steps = computed(() => {
+  const P = studio.paragraphs.value
+  const recordable = P.filter(p => !studio.quoteTails.value.has(p.index))
+  const recorded = recordable.filter(p => studio.takeOfParagraph(p.index)).length
+  const r = lastRender.value
+  return [
+    {
+      value: 'lectura', label: 'Grabar', icon: 'i-lucide-mic',
+      detail: `${recorded} de ${recordable.length} párrafos`,
+      done: recordable.length > 0 && recorded === recordable.length,
+    },
+    {
+      value: 'montaje', label: 'Montar', icon: 'i-lucide-scissors',
+      detail: `opcional · ${clock(keptSeconds.value)}`,
+      done: false,
+    },
+    {
+      value: 'render', label: 'Renderizar', icon: 'i-lucide-clapperboard',
+      detail: !r ? 'el video final, 1080p'
+        : r.state === 'done' ? `listo · ${clock(r.duration ?? 0)}`
+          : r.state === 'failed' ? 'falló: vuelve a intentarlo'
+            : `renderizando · ${Math.round((r.progress ?? 0) * 100)} %`,
+      done: r?.state === 'done',
+    },
+  ]
+})
 
 /** Clicking a take on the score is a request to edit it, not to seek. */
 const montageTake = useState<number | null>('montage-take', () => null)
@@ -46,6 +79,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   beat = setInterval(() => (now.value = Date.now()), 250)
   void studio.load().then(resume)
+  void loadRender()
 })
 
 /**
@@ -196,22 +230,10 @@ function onKey(e: KeyboardEvent) {
       <div class="font-semibold shrink-0" :title="reading?.lectura?.video">ME01 · Lectura <span class="text-signal">{{ String(reading?.lectura?.numero ?? 7).padStart(2, '0') }}</span></div>
       <div class="w-px h-5 bg-score-edge" />
 
-      <div class="flex gap-0.5">
-        <button
-          v-for="s in scopes"
-          :key="s.value"
-          class="flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.07em] px-3 py-[7px] rounded-[3px] transition-colors"
-          :class="scope === s.value
-            ? 'bg-white text-score-bg font-semibold'
-            : 'text-score-dim hover:text-white hover:bg-score-stave'"
-          @click="scope = s.value"
-        >
-          <UIcon :name="s.icon" class="size-3.5" />
-          {{ s.label }}
-        </button>
-      </div>
+      <StepFlow :steps="steps" :current="scope" @select="v => (scope = v as Scope)" />
 
       <HelpMenu pantalla="Grabar (consola)" :aviso="notice" />
+      <ThemeMenu />
       <UButton
         v-if="!connected"
         color="neutral"
@@ -313,7 +335,8 @@ function onKey(e: KeyboardEvent) {
         <div class="shrink-0 grid grid-cols-2 gap-1.5">
           <UButton
             block
-            class="col-span-2 !text-score-bg font-semibold"
+            class="col-span-2 font-semibold"
+            :class="upcoming && !playing && '!text-score-on'"
             :style="upcoming && !playing ? { background: studio.colourOf(upcoming.personaje) } : undefined"
             :color="playing ? 'neutral' : undefined"
             :variant="playing ? 'subtle' : 'solid'"
@@ -388,8 +411,8 @@ function onKey(e: KeyboardEvent) {
               :key="s.linea"
               class="flex items-center gap-1.5 text-left text-[11.5px] px-2 py-1 rounded-[4px] transition-colors"
               :class="state.f >= s.f && state.f < (studio.sections.value[i + 1]?.f ?? 1)
-                ? 'bg-white/[0.06] text-white'
-                : 'text-score-dim hover:bg-white/[0.03] hover:text-white'"
+                ? 'bg-score-tint/[0.06] text-highlighted'
+                : 'text-score-dim hover:bg-score-tint/[0.03] hover:text-highlighted'"
               :disabled="!connected"
               @click="transport.goToSection(i)"
             >

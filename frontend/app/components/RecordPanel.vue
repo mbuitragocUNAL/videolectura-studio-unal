@@ -158,7 +158,7 @@ watch(() => level.value.rms, (v) => {
           color="neutral"
           variant="solid"
           icon="i-lucide-circle"
-          class="!text-score-bg font-semibold"
+          class="!text-score-on font-semibold"
           :style="{ background: 'var(--color-voice-zenon)' }"
           :loading="uploading"
           :disabled="!connected || !armed || uploading"
