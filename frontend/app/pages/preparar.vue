@@ -29,7 +29,9 @@ interface Analisis {
   eventos: { figura: string; modo: 'pie' | 'breve'; i: number }[]
   persistencias: { figura: string; desde: number; hasta: number; manual?: boolean }[]
   citas: { k: number; personaje: string; texto?: string; i?: number; iFin?: number; error?: string }[]
-  candidatas: { i: number; texto: string }[]
+  /** What could be a quote for synthetic voice: block quotes first (with the speaker
+   *  guessed from the sentence that introduces them), then phrases in «»; */
+  candidatas: { i: number; iFin: number; texto: string; pag: number; personaje: string; bloque: boolean }[]
   duracion: Record<string, number>
   avisos: string[]
 }
@@ -303,7 +305,30 @@ function commitSelection() {
  *  so a figure is fixed by clicking the first line, then the last. */
 const pageAnchor = ref<number | null>(null)
 
+/** While set, the next line clicked on the page (or in the text) becomes the
+ *  reading's start or end. Choosing by pointing was hidden behind a menu on
+ *  every line; now the field says «elige la línea» and the click does it. */
+const picking = ref<'desde' | 'hasta' | null>(null)
+function pick(which: 'desde' | 'hasta') {
+  picking.value = picking.value === which ? null : which
+  fixing.value = null
+}
+useEventListener(document, 'keydown', (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return
+  picking.value = null
+  fixing.value = null
+  dragRange.value = null
+  pageAnchor.value = null
+  menu.value = null
+})
+
 function onLine(line: Linea, e: MouseEvent) {
+  if (picking.value) {
+    if (picking.value === 'desde') startHere(line)
+    else endHere(line)
+    picking.value = null
+    return
+  }
   if (fixing.value) {
     if (pageAnchor.value === null) {
       pageAnchor.value = line.i
@@ -342,6 +367,23 @@ function endHere(line: Linea) {
   delete config.lectura.hasta
   menu.value = null
 }
+/** The chapter's sections as one entry each: a heading set over two lines
+ *  («Simetría III: Emmy Noether, / tiempo, energía y cordura») is one section. */
+const sections = computed(() => {
+  const out: { i: number; t: string; pag: number }[] = []
+  for (const s of analysis.value?.secciones ?? []) {
+    const last = out.at(-1)
+    const prev = last ? lines.value.findIndex(l => l.i === s.i) : -1
+    if (last && prev > 0 && lines.value[prev - 1]?.tipo === 'titulo' && lines.value[prev - 1]!.i >= last.i) {
+      last.t = `${last.t} ${s.t}`.replace(/\s+/g, ' ')
+      continue
+    }
+    out.push({ ...s })
+  }
+  return out
+})
+const sectionItems = computed(() => sections.value.map(s => ({ label: `${s.t} · p. ${s.pag}`, value: s.i })))
+
 function startAtSection(i: number) {
   config.lectura.desde_i = i
   delete config.lectura.desde
@@ -416,8 +458,30 @@ watch([doc, () => analysis.value?.figuras], async () => {
 
 /* ---------- quotations ---------- */
 
-function addQuote(texto: string) {
-  config.cita.push({ personaje: '', texto: texto.trim() })
+function addQuote(texto: string, personaje = '') {
+  config.cita.push({ personaje: personaje.trim(), texto: texto.trim() })
+}
+/** The text of the paragraph a line belongs to, as one string (hyphens joined). */
+function paragraphText(line: Linea) {
+  let out = ''
+  for (const l of lines.value.filter(x => x.p === line.p && x.tipo !== 'pie')) {
+    const t = l.t.trim()
+    out = out.endsWith('-') ? out.slice(0, -1) + t : (out ? `${out} ${t}` : t)
+  }
+  return out
+}
+/** From the line menu: the whole paragraph is a quote. If it is one of the
+ *  suggestions, its guessed speaker comes with it. */
+function quoteParagraph(line: Linea) {
+  const range = paragraphRange(line)
+  const known = analysis.value?.candidatas.find(c => c.i <= range.hasta && c.iFin >= range.desde)
+  addQuote(known?.texto ?? paragraphText(line), known?.personaje ?? '')
+  menu.value = null
+}
+/** Where a configured quote sits, for its card. */
+function quotePage(k: number) {
+  const c = analysis.value?.citas.find(x => x.k === k)
+  return c?.i !== undefined ? lines.value.find(l => l.i === c.i)?.pag : undefined
 }
 const selection = ref('')
 function readSelection() {
@@ -571,29 +635,48 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </label>
         </section>
 
-        <!-- 3. Tramo -->
+        <!-- 3. Tramo: two fields, each with its line, its page and the two ways
+             to set it (point at the line, or jump to a section). -->
         <section v-if="analysis">
-          <h2 class="paso"><span>3</span> Dónde empieza y termina</h2>
-          <p class="text-[12px] text-score-dim mb-2">
-            Haz clic en una línea de la página para empezar o terminar ahí, o usa las secciones.
-          </p>
-          <div class="flex flex-col gap-0.5 mb-2">
-            <div v-for="s in analysis.secciones" :key="s.i" class="flex items-center gap-1 group">
-              <span class="flex-1 truncate text-[13px]"
-                    :class="s.i >= analysis.desde && s.i <= analysis.hasta ? 'text-highlighted' : 'text-score-faint line-through'">
-                {{ s.t }}
-              </span>
-              <UButton size="xs" variant="ghost" class="opacity-50 group-hover:opacity-100" title="empezar en esta sección"
-                       icon="i-lucide-arrow-down-to-line" @click="startAtSection(s.i)" />
-              <UButton size="xs" variant="ghost" class="opacity-50 group-hover:opacity-100" title="terminar antes de esta sección"
-                       icon="i-lucide-arrow-up-to-line" @click="endBeforeSection(s.i)" />
+          <h2 class="paso"><span>3</span> Dónde empieza y dónde termina</h2>
+          <div class="grid gap-2">
+            <div
+              v-for="k in (['desde', 'hasta'] as const)"
+              :key="k"
+              class="rounded-[6px] border p-2.5"
+              :class="picking === k ? 'border-[var(--ui-warning)] bg-[var(--ui-warning)]/5' : 'border-score-grid'"
+            >
+              <div class="flex items-center gap-2 text-[12px]">
+                <span class="size-2.5 rounded-[2px]" :class="k === 'desde' ? 'bg-[#2ba36b]' : 'bg-[#d9364f]'" />
+                <b class="text-highlighted text-[13px]">{{ k === 'desde' ? 'Empieza' : 'Termina' }}</b>
+                <span class="text-score-dim tabular">p. {{ lines[k === 'desde' ? analysis.desde : analysis.hasta]?.pag }}</span>
+              </div>
+              <p class="font-serif text-[14px] leading-snug mt-1 line-clamp-2">
+                «{{ k === 'desde'
+                  ? lines[analysis.desde]?.t
+                  : lines[analysis.hasta]?.t }}»
+              </p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <UButton
+                  size="xs"
+                  :variant="picking === k ? 'solid' : 'subtle'"
+                  :color="picking === k ? 'warning' : 'neutral'"
+                  icon="i-lucide-mouse-pointer-click"
+                  @click="pick(k)"
+                >{{ picking === k ? 'Haz clic en la línea… (Esc cancela)' : 'Elegir en la página' }}</UButton>
+                <USelect
+                  v-if="sectionItems.length > 1"
+                  size="xs"
+                  class="min-w-0 flex-1"
+                  :items="sectionItems"
+                  :placeholder="k === 'desde' ? 'o al comienzo de una sección…' : 'o justo antes de una sección…'"
+                  :model-value="undefined"
+                  @update:model-value="(v: any) => k === 'desde' ? startAtSection(Number(v)) : endBeforeSection(Number(v))"
+                />
+              </div>
             </div>
           </div>
-          <div class="text-[12px] text-score-dim leading-relaxed">
-            <div><b class="text-[#2ba36b]">Empieza:</b> «{{ lines[analysis.desde]?.t.slice(0, 60) }}» (p. {{ lines[analysis.desde]?.pag }})</div>
-            <div><b class="text-[#d9364f]">Termina:</b> «{{ lines[analysis.hasta]?.t.slice(-60) }}» (p. {{ lines[analysis.hasta]?.pag }})</div>
-          </div>
-          <UButton size="xs" variant="link" class="px-0" @click="wholePages">Páginas completas</UButton>
+          <UButton size="xs" variant="link" class="px-0 mt-1" @click="wholePages">Usar las páginas completas</UButton>
         </section>
 
         <!-- 4. Figuras -->
@@ -649,34 +732,59 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
           </div>
         </section>
 
-        <!-- 5. Citas -->
+        <!-- 5. Citas: the suggestions first (block quotes, with who speaks),
+             then the quotes already chosen, each as a card in its voice's colour. -->
         <section v-if="analysis">
           <h2 class="paso"><span>5</span> Citas con voz sintética</h2>
-          <p class="text-[12px] text-score-dim mb-2">
-            Lo decide quien lee (2.i). Selecciona el texto en la vista «Texto» para agregarlo, o usa una sugerencia.
+          <p class="text-[12px] text-score-dim mb-3">
+            Lo que otra persona dijo o escribió, citado textualmente, suena con voz sintética (2.i).
+            Agrega una sugerida, o haz clic en un párrafo de la página y elige «Es una cita».
           </p>
-          <div v-for="(c, k) in config.cita" :key="k" class="border border-score-grid rounded-[5px] p-2 mb-2">
-            <div class="flex items-center gap-2 mb-1">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ background: voiceColour(c.personaje) }" />
-              <UInput v-model="c.personaje" size="xs" placeholder="personaje" class="flex-1" />
-              <UButton size="xs" variant="ghost" icon="i-lucide-trash-2" @click="config.cita.splice(k, 1)" />
+
+          <div v-if="analysis.candidatas.length" class="mb-3">
+            <div class="text-[12px] text-score-dim mb-1.5">Sugeridas · {{ analysis.candidatas.length }}</div>
+            <div
+              v-for="c in analysis.candidatas"
+              :key="c.i"
+              class="flex items-start gap-2 rounded-[6px] border border-dashed border-score-edge p-2 mb-1.5"
+            >
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-x-1.5 text-[12px] text-score-dim">
+                  <b class="text-highlighted">{{ c.personaje || 'sin nombre' }}</b>
+                  <span>· p. {{ c.pag }} · {{ c.bloque ? 'cita en bloque' : 'entre comillas' }}</span>
+                </div>
+                <p class="font-serif text-[13px] leading-snug mt-0.5 line-clamp-2">{{ c.texto }}</p>
+              </div>
+              <UButton size="xs" variant="subtle" icon="i-lucide-plus" @click="addQuote(c.texto, c.personaje)">Agregar</UButton>
             </div>
-            <UTextarea v-model="c.texto" :rows="2" autoresize size="xs" class="w-full" />
+          </div>
+
+          <div class="text-[12px] text-score-dim mb-1.5">
+            {{ config.cita.length ? `Elegidas · ${config.cita.length}` : 'Todavía no hay citas elegidas.' }}
+          </div>
+          <div
+            v-for="(c, k) in config.cita"
+            :key="k"
+            class="rounded-[6px] border border-score-grid p-2.5 mb-2"
+            :style="{ borderLeft: `3px solid ${voiceColour(c.personaje)}` }"
+          >
+            <div class="flex items-center gap-2">
+              <UInput v-model="c.personaje" size="xs" placeholder="¿Quién habla?" class="flex-1" list="personajes-de-la-lectura" />
+              <span v-if="quotePage(k + 1)" class="text-[12px] text-score-dim tabular">p. {{ quotePage(k + 1) }}</span>
+              <UButton size="xs" variant="ghost" icon="i-lucide-trash-2" aria-label="Quitar la cita" title="Quitar la cita" @click="config.cita.splice(k, 1)" />
+            </div>
+            <UTextarea v-model="c.texto" :rows="2" autoresize size="xs" class="w-full mt-1.5" />
             <label class="flex items-center gap-1.5 text-[12px] text-score-dim mt-1.5">
               <USwitch size="xs" :model-value="!!c.estilo_cita"
                        @update:model-value="(v: boolean) => c.estilo_cita = v || undefined" />
-              Estilo de cita en pantalla (letra menor, sangría y versos, como en el libro)
+              En pantalla como cita (letra menor, sangría y versos)
             </label>
-            <div v-if="quoteError(k + 1)" class="text-[11px] text-[var(--ui-error)] mt-1">{{ quoteError(k + 1) }}</div>
+            <div v-if="quoteError(k + 1)" class="text-[12px] text-[var(--ui-error)] mt-1">{{ quoteError(k + 1) }}</div>
           </div>
-          <div v-if="analysis.candidatas.length" class="mb-2">
-            <div class="text-[11px] text-score-faint mb-1">Sugerencias</div>
-            <button v-for="c in analysis.candidatas" :key="c.i"
-                    class="w-full text-left text-[12px] px-2 py-1 rounded-[4px] hover:bg-score-stave text-score-dim flex gap-2"
-                    @click="addQuote(c.texto)">
-              <UIcon name="i-lucide-plus" class="size-3.5 mt-0.5 shrink-0" /> {{ c.texto }}
-            </button>
-          </div>
+          <datalist id="personajes-de-la-lectura">
+            <option v-for="n in speakers" :key="n" :value="n" />
+          </datalist>
+
           <VoiceCast v-if="id && speakers.length" :reading-id="id" :config="config" :speakers="speakers"
                      :colour="voiceColour" :dirty="dirty" :save="save" />
           <template v-else>
@@ -735,20 +843,25 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 
       <!-- ================= the book ================= -->
       <main ref="right" class="flex-1 min-w-0 flex flex-col">
-        <div class="flex items-center gap-1 px-4 py-2 border-b border-score-grid text-[11px]">
+        <div class="flex items-center gap-1 px-4 py-2 border-b border-score-grid text-[12px]">
           <button v-for="v in (['paginas', 'texto'] as const)" :key="v"
                   class="px-3 py-1 rounded-[3px]"
                   :class="view === v ? 'bg-inverted text-inverted font-semibold' : 'text-score-dim hover:text-highlighted'"
                   @click="view = v">{{ v === 'paginas' ? 'Páginas' : 'Texto' }}</button>
           <div class="flex-1" />
-          <span class="normal-case tracking-normal text-score-faint">
-            <span class="inline-block w-2 h-2 ring-2 ring-[#2ba36b] mr-1" />empieza
-            <span class="inline-block w-2 h-2 ring-2 ring-[#d9364f] mx-1 ml-3" />termina
-            <span class="inline-block w-2 h-2 bg-[#4fb0ff]/40 mx-1 ml-3" />nombra una figura
-            <span class="inline-block w-2 h-2 bg-[#ff9f45]/50 mx-1 ml-3" />cita
+          <span class="flex items-center gap-3 text-[12px] text-score-dim">
+            <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#2ba36b]" />empieza</span>
+            <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#d9364f]" />termina</span>
+            <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#4fb0ff]/50" />nombra una figura</span>
+            <span class="flex items-center gap-1"><span class="size-2.5 rounded-[2px] bg-[#ff9f45]/60" />cita</span>
+            <span>· clic en una línea para más</span>
           </span>
         </div>
 
+        <div v-if="picking" class="px-4 py-2 bg-[var(--ui-warning)]/15 text-[13px]" role="status">
+          Haz clic en la línea donde {{ picking === 'desde' ? 'empieza' : 'termina' }} la lectura.
+          <button class="underline ml-2" @click="picking = null">cancelar</button>
+        </div>
         <div v-if="fixing" class="px-4 py-2 bg-[var(--ui-warning)]/15 text-[13px]">
           <template v-if="view === 'texto'">
             Sombrea con el mouse el texto donde <b>{{ fixing }}</b> debe quedar fija a la derecha
@@ -810,8 +923,9 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
          class="fixed z-50 bg-score-grid border border-score-edge rounded-[6px] shadow-2xl p-1 flex flex-col text-[13px] min-w-[220px]"
          :style="{ left: `${menu.x + 6}px`, top: `${menu.y + 6}px` }">
       <div class="px-2 py-1 text-[11px] text-score-dim truncate max-w-[300px]">«{{ menu.line.t }}»</div>
-      <button class="menu-item" @click="startHere(menu.line)"><UIcon name="i-lucide-arrow-down-to-line" /> La lectura empieza aquí</button>
-      <button class="menu-item" @click="endHere(menu.line)"><UIcon name="i-lucide-arrow-up-to-line" /> La lectura termina aquí</button>
+      <button class="menu-item" @click="startHere(menu.line)"><span class="size-2.5 rounded-[2px] bg-[#2ba36b]" /> La lectura empieza en esta línea</button>
+      <button class="menu-item" @click="endHere(menu.line)"><span class="size-2.5 rounded-[2px] bg-[#d9364f]" /> La lectura termina en esta línea</button>
+      <button class="menu-item" @click="quoteParagraph(menu.line)"><UIcon name="i-lucide-quote" /> Es una cita (todo el párrafo)</button>
       <template v-for="f in (analysis?.figuras ?? []).filter(x => x.encontrada && !x.omitida)" :key="f.id">
         <button class="menu-item" @click="fixWholeParagraph(f.nombre, menu!.line); menu = null">
           <UIcon name="i-lucide-pin" :style="{ color: figureColour(f.id) }" /> Fijar {{ f.nombre }} en todo este párrafo
@@ -824,12 +938,12 @@ const fueraDeRango = (s: number) => s < 300 || s > 1500
 <style scoped>
 .paso {
   display: flex; align-items: center; gap: 8px;
-  font-size: 12px;
-  color: var(--color-score-dim); font-weight: 600; margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--ui-text-highlighted); font-weight: 600; margin-bottom: 8px;
 }
 .paso span {
-  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
-  background: var(--color-score-edge); color: #fff; font-size: 10px;
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--color-score-edge); color: var(--color-score-dim); font-size: 11px;
 }
 .menu-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; text-align: left;

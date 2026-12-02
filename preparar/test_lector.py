@@ -56,5 +56,21 @@ class LocalizarFigura(unittest.TestCase):
         self.assertAlmostEqual(pix.height, img.height + 10 + r_pie.height, delta=2)
 
 
+class QuienCita(unittest.TestCase):
+    """El nombre de quien habla, sacado de la frase que presenta una cita en bloque."""
+
+    def test_el_primer_nombre_propio_sin_contar_la_primera_palabra(self):
+        self.assertEqual(lector.quien_cita("La simetría de traslación temporal es la sabiduría del Eclesiastés:"), "Eclesiastés")
+        self.assertEqual(lector.quien_cita("Lo que Shakespeare lamentaba aquí"), "Shakespeare")
+        self.assertEqual(lector.quien_cita("El historiador y filósofo de la ciencia Alexandre Koyré "
+                                           "identificó esta subida del listón como el logro de Newton:"), "Alexandre Koyré")
+
+    def test_solo_la_ultima_frase(self):
+        self.assertEqual(lector.quien_cita("Newton lo dijo antes. Pero según Einstein:"), "Einstein")
+
+    def test_sin_nombre_queda_vacio(self):
+        self.assertEqual(lector.quien_cita("como se ve en la Figura 3:"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

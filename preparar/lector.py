@@ -445,6 +445,60 @@ def figura_partida(pag_img, r_img, pag_pie, r_pie, dpi: int):
     return p.get_pixmap(dpi=dpi)
 
 
+# Una cita en bloque: el libro la imprime más pequeña y entrada. Las mismas
+# proporciones que componer.py usa para darle su estilo en pantalla.
+CITA_MENOR = 0.93
+NO_SON_NOMBRES = {"figura", "figuras", "lámina", "láminas", "tabla", "capítulo", "parte", "nota"}
+
+
+def quien_cita(frase: str) -> str:
+    """El primer nombre propio de la frase que presenta una cita («…la
+    sabiduría del Eclesiastés:», «Lo que Shakespeare lamentaba aquí»): una
+    sugerencia para el personaje, que quien lee corrige si hace falta."""
+    frase = re.split(r"[.!?…]\s", frase.strip())[-1]
+    palabras = re.findall(r"[\wÁÉÍÓÚÑÜáéíóúñü’'-]+", frase)
+    nombre: list[str] = []
+    for k, w in enumerate(palabras):
+        if k > 0 and w[:1].isupper() and w.lower() not in NO_SON_NOMBRES:
+            nombre.append(w)
+        elif nombre:
+            break
+    return " ".join(nombre)
+
+
+def citas_en_bloque(lineas: list[Linea], i_desde: int, cuerpo: float, x_texto0: float,
+                    ocupadas: set[int]) -> list[dict]:
+    """Las citas que el libro compone aparte (más pequeñas y entradas), con la
+    página y el nombre de quien habla, sacado de la frase que las presenta.
+    Las notas al pie también son pequeñas, pero no van entradas."""
+    bloques: list[list[int]] = []
+    for k, l in enumerate(lineas):
+        es = (l.tipo == "texto" and l.texto.strip() and l.tam < cuerpo * CITA_MENOR
+              and l.x0 >= x_texto0 + 12)
+        if es and bloques and bloques[-1][-1] == k - 1 and lineas[k - 1].parrafo == l.parrafo:
+            bloques[-1].append(k)
+        elif es:
+            bloques.append([k])
+    out = []
+    for b in bloques:
+        if any(i_desde + k in ocupadas for k in b):
+            continue
+        texto = ""
+        for k in b:
+            t = lineas[k].texto.strip()
+            texto = texto[:-1] + t if texto.endswith("-") else (f"{texto} {t}" if texto else t)
+        if len(texto.split()) < 4:
+            continue
+        # La frase que la presenta: las líneas normales justo antes.
+        antes, k = [], b[0] - 1
+        while k >= 0 and lineas[k].tipo == "texto" and lineas[k].tam >= cuerpo * CITA_MENOR and len(antes) < 4:
+            antes.insert(0, lineas[k].texto.strip())
+            k -= 1
+        out.append({"i": i_desde + b[0], "iFin": i_desde + b[-1], "texto": texto,
+                    "pag": lineas[b[0]].pag, "personaje": quien_cita(" ".join(antes)), "bloque": True})
+    return out
+
+
 @dataclass
 class Analisis:
     """Lo que se sabe del pasaje sin escribir nada todavía.
@@ -659,15 +713,17 @@ def analizar(cfg: Config, doc) -> Analisis:
         if f.get("error"):
             avisos.append(f"Cita {f['k']} ({f['personaje'] or 'sin personaje'}): {f['error']}.")
 
-    # --- frases entre comillas que podrían ser citas -------------------------
+    # --- lo que podría ser una cita con voz sintética (2.i) -------------------
     ocupadas = {n for f in citas if "i" in f for n in range(f["i"], f["iFin"] + 1)}
-    candidatas, vistas = [], set()
+    candidatas = citas_en_bloque(lineas, i_desde, cuerpo, x_texto0, ocupadas)
+    vistas = {n for c in candidatas for n in range(c["i"], c["iFin"] + 1)}
     for m in CITA_ANGULAR.finditer(leido.cadena):
         i = i_desde + leido.linea_de(m.start())
         if i in ocupadas or todas[i].tipo != "texto" or len(m.group().split()) < 4 or i in vistas:
             continue
         vistas.add(i)
-        candidatas.append({"i": i, "texto": re.sub(r"\s+", " ", m.group())})
+        candidatas.append({"i": i, "iFin": i, "texto": re.sub(r"\s+", " ", m.group()),
+                           "pag": todas[i].pag, "personaje": "", "bloque": False})
 
     return Analisis(todas, i_desde, i_hasta, cuerpo, x_texto0, x_texto1, imagenes,
                     figuras, eventos, persistencias, citas, candidatas, avisos)

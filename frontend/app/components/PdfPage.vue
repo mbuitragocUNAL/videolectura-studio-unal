@@ -89,6 +89,17 @@ onMounted(draw)
         :title="l.t"
         @click="emit('line', l, $event)"
       />
+      <!-- Where the reading starts and ends, named in the margin: a 2px outline
+           alone was easy to miss on a page of text. -->
+      <div
+        v-for="l in lines.filter(x => x.i === first || x.i === last)"
+        :key="`m${l.i}`"
+        class="absolute pointer-events-none flex flex-col gap-0.5"
+        :style="{ left: '4px', top: `${(l.y0 - 1) * scale}px` }"
+      >
+        <span v-if="l.i === first" class="text-[11px] font-semibold leading-[16px] px-1.5 rounded-[3px] text-white bg-[#2ba36b]">Empieza</span>
+        <span v-if="l.i === last" class="text-[11px] font-semibold leading-[16px] px-1.5 rounded-[3px] text-white bg-[#d9364f]">Termina</span>
+      </div>
       <!-- 2.f: a bar in the margin where a figure stays fixed on the right. -->
       <div
         v-for="l in lines.filter(x => x.fija)"
