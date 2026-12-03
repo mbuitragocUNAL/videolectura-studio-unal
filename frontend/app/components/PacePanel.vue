@@ -1,69 +1,27 @@
 <script setup lang="ts">
 /**
- * How long this paragraph should take, for the whole reading to land on the
- * length you are aiming for.
+ * How long this paragraph should take, and how the page moves while you read
+ * it. Both come from usePace.
  *
- * The rules allow 5 to 25 minutes (2.k). Pick a goal and the time left after
- * the quotes (their clips play inside the takes) and the figure holds (the
- * render adds them in silence) is shared out by words, so a paragraph's target
- * is its words, the caption read inside it included, at that pace. While you
- * record it, the bar fills against that target: a metronome you can see. It
- * never ticks out loud, because a tick would be in the take.
+ * The rules allow 5 to 25 minutes (2.k). Pick a goal and each paragraph gets a
+ * target from its words (the caption read inside it included) and its quote.
+ * While you record it, the bar fills against that target: a metronome you can
+ * see. It never ticks out loud, because a tick would be in the take.
+ *
+ * The page you read from used to scroll at a fixed speed you set by hand,
+ * which no reader keeps: you slow down on a hard sentence and stop at every
+ * full stop. Now it moves at your own spoken pace, measured from your takes,
+ * and only while you are talking.
  */
 const props = defineProps<{ paragraph: number }>()
 
-const studio = useStudio()
 const transport = useTransport()
+const pace = usePace()
+const { GOALS, goal, perWord, overall, voiceRate, measured, followVoice } = pace
 
-const GOALS = [10, 15, 20, 25].map(m => ({ label: `${m} min`, value: m * 60 }))
-const key = computed(() => `videolectura-meta-${studio.reading.value?.lectura?.numero ?? 'x'}`)
-const goal = ref(20 * 60)
-// Per-viewer convenience: the goal lives in this browser, and the panel works
-// without it (private windows, blocked storage).
-watch(key, (k) => {
-  try {
-    const saved = Number(localStorage.getItem(k))
-    goal.value = GOALS.some(g => g.value === saved) ? saved : 20 * 60
-  } catch { /* the default stands */ }
-}, { immediate: true })
-watch(goal, (v) => { try { localStorage.setItem(key.value, String(v)) } catch { /* not kept */ } })
-
-const words = (text: string) => (text.match(/\S+/g) ?? []).length
-
-/** Per recordable paragraph: words spoken (caption included) and quote seconds. */
-const plan = computed(() => {
-  const tails = studio.quoteTails.value
-  return studio.paragraphs.value
-    .filter(p => !tails.has(p.index))
-    .map(p => ({
-      index: p.index,
-      words: words(p.text) + studio.inlineCaptions(p.index).reduce((s, c) => s + words(c.pie), 0),
-      quote: studio.quoteOfParagraph(p.index)?.dur ?? 0,
-    }))
-})
-
-const holds = computed(() =>
-  (studio.reading.value?.eventos?.length ?? 0) * (studio.reading.value?.pantalla?.segundosFigura ?? 3))
-
-/** Seconds per word the goal asks for. */
-const perWord = computed(() => {
-  const totalWords = plan.value.reduce((s, p) => s + p.words, 0)
-  const quotes = plan.value.reduce((s, p) => s + p.quote, 0)
-  const free = goal.value - holds.value - quotes
-  return totalWords && free > 0 ? free / totalWords : 0
-})
-
-const target = (p: { words: number; quote: number }) => p.words * perWord.value + p.quote
-
-function kept(index: number) {
-  const t = studio.takeOfParagraph(index)
-  if (!t) return null
-  return Math.max(0, t.duration - (t.cuts ?? []).reduce((s, c) => s + (c.to - c.from), 0))
-}
-
-const here = computed(() => plan.value.find(p => p.index === props.paragraph) ?? null)
-const goalHere = computed(() => (here.value ? target(here.value) : 0))
-const lastHere = computed(() => kept(props.paragraph))
+const here = computed(() => pace.plan.value.find(p => p.index === props.paragraph) ?? null)
+const goalHere = computed(() => (here.value ? pace.target(here.value) : 0))
+const lastHere = computed(() => pace.kept(props.paragraph))
 
 const live = computed(() =>
   (transport.recording.value || transport.paused.value) && transport.paragraph.value === props.paragraph
@@ -80,31 +38,6 @@ const tone = computed(() => {
   return r > 1.15 ? 'slow' : r < 0.85 && live.value === null ? 'fast' : 'ok'
 })
 
-/** The whole reading: what is recorded against its share of the goal, and where it lands. */
-const overall = computed(() => {
-  let done = 0
-  let doneGoal = 0
-  let doneWords = 0
-  let doneQuotes = 0
-  let rest = 0
-  for (const p of plan.value) {
-    const k = kept(p.index)
-    if (k === null) { rest += target(p); continue }
-    done += k
-    doneGoal += target(p)
-    doneWords += p.words
-    doneQuotes += p.quote
-  }
-  const speaking = done - doneQuotes
-  return {
-    ahead: doneGoal - done,
-    landing: done + rest + holds.value,
-    wpm: speaking > 0 ? Math.round((doneWords / speaking) * 60) : 0,
-    goalWpm: perWord.value ? Math.round(60 / perWord.value) : 0,
-    started: done > 0,
-  }
-})
-
 const fmt = (s: number) => {
   const sec = Math.round(Math.abs(s))
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
@@ -117,7 +50,8 @@ const fmt = (s: number) => {
       <UIcon name="i-lucide-gauge" class="size-4 text-score-dim" />
       <h2 class="text-[14px] font-semibold text-highlighted">Ritmo</h2>
       <span class="ml-auto text-[12px] text-score-dim">meta</span>
-      <USelect v-model="goal" :items="GOALS" size="xs" class="w-[92px]" aria-label="Duración que buscas para la lectura" />
+      <USelect :model-value="goal" :items="GOALS" size="xs" class="w-[92px]" aria-label="Duración que buscas para la lectura"
+               @update:model-value="v => pace.setGoal(Number(v))" />
     </div>
 
     <p v-if="!perWord" class="text-[13px] text-warning">
@@ -163,5 +97,18 @@ const fmt = (s: number) => {
         Así, la lectura quedaría en <b class="tabular text-highlighted">~{{ fmt(overall.landing) }}</b>.
       </div>
     </template>
+
+    <!-- The page you read from: it follows your voice, not a speed you set. -->
+    <div class="mt-3 pt-2 border-t border-score-grid">
+      <USwitch
+        v-model="followVoice"
+        size="sm"
+        label="La presentación sigue tu voz"
+        :description="followVoice
+          ? `Avanza mientras hablas, a ${Math.round(voiceRate * 60)} palabras por minuto de voz${measured ? ' (medido en tus tomas)' : ''}, y se detiene en tus pausas.`
+          : 'Quieta: la mueves tú (espacio, flechas).'"
+        :ui="{ label: 'text-[12px] text-highlighted font-medium', description: 'text-[12px] text-score-dim' }"
+      />
+    </div>
   </section>
 </template>

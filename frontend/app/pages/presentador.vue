@@ -13,6 +13,8 @@
  * room. Everything the take remembers — cues, levels, scroll trace — is stamped
  * against *recorded* time, which only this window can measure.
  */
+import { VOICE_RMS } from '~/composables/usePace'
+
 definePageMeta({ layout: false })
 
 const studio = useStudio()
@@ -50,6 +52,43 @@ const CHANNEL = 'estoc-studio'
  * this window can carry it in plain sight: where to stop, and what to read.
  */
 const captions = ref<{ figura: string; nombre: string; pie: string; antes: string }[]>([])
+
+/**
+ * Following the reader's voice while a paragraph is recorded (usePace).
+ *
+ * The page used to scroll at a speed set by hand, which no reader keeps. Now
+ * each microphone sample loud enough to be voice (the same 20 per second the
+ * take keeps as its levels, with the same threshold the console measured your
+ * pace on) moves `said` forward at your words per second of voice; silence
+ * moves nothing, so the page waits at every pause. A quote playing (the mic is
+ * muted then) counts as voice: its words are on the page too. While a caption
+ * is read inside the paragraph the page waits as well: the caption is not on
+ * it there. The line reached is kept at the eye line, never above where the
+ * paragraph was placed, so a paragraph that fits on screen does not move.
+ */
+interface Follow { from: number; to: number; pageWords: number; rate: number; pauses: { at: number; length: number }[] }
+const follow = ref<Follow | null>(null)
+let said = 0
+let floorY = 0
+let lastVoice = 0
+
+/** Words of the page read after `n` words said, captions read inside left out. */
+function pageWordsAt(n: number, f: Follow) {
+  let out = n
+  for (const p of f.pauses) {
+    if (n <= p.at) break
+    out -= Math.min(n - p.at, p.length)
+  }
+  return Math.min(out, f.pageWords)
+}
+
+/** Where the scroll should be for what has been said so far, or null when not following. */
+function followTarget() {
+  const f = follow.value
+  if (!f || phase.value !== 'recording' || !scroll.height || !f.pageWords) return null
+  const at = f.from + (f.to - f.from) * (pageWordsAt(said, f) / f.pageWords)
+  return Math.max(floorY, at * scroll.height - anchorPx())
+}
 
 const strip = useTemplateRef<HTMLElement>('strip')
 const plateVisible = ref(false)
@@ -205,6 +244,13 @@ function loop(now: number) {
     scroll.y += (scroll.speed * (now - last)) / 1000
     paint()
   }
+  // Following the voice: ease toward the line reached, so the page glides
+  // rather than jumping 20 times a second.
+  const target = followTarget()
+  if (last !== null && target !== null && Math.abs(target - scroll.y) > 0.5) {
+    scroll.y += (target - scroll.y) * Math.min(1, ((now - last) / 1000) * 5)
+    paint()
+  }
   last = now
   requestAnimationFrame(loop)
 }
@@ -279,6 +325,12 @@ function startMeter(stream: MediaStream) {
     const rms = muted.value ? 0 : Math.sqrt(sum / data.length)
     channel?.postMessage({ type: 'level', rms, peak: muted.value ? 0 : peak })
 
+    const nowMs = performance.now()
+    if (phase.value === 'recording' && follow.value && (muted.value || rms > VOICE_RMS)) {
+      said += Math.min(0.2, (nowMs - lastVoice) / 1000) * follow.value.rate
+    }
+    lastVoice = nowMs
+
     if (phase.value === 'recording' && capture) {
       const t = recordedSeconds()
       capture.levels.push({ t, r: Math.round(rms * 1000) / 1000 })
@@ -339,6 +391,9 @@ async function startRecording() {
 
     recorder.start(1000)
     take.segmentStart = performance.now()
+    // A take starts at the top of its paragraph, wherever the console put it.
+    said = 0
+    floorY = scroll.y
     phase.value = 'recording'
     channel?.postMessage({ type: 'recording-started', from: position() })
     report()
@@ -528,6 +583,12 @@ onMounted(async () => {
       case 'nudge': scroll.y += m.value; paint(); break
       case 'figure': figureId.value = m.value ?? ''; break
       case 'captions': captions.value = Array.isArray(m.value) ? m.value : []; break
+      case 'follow':
+        follow.value = m.value ?? null
+        // Choosing another paragraph mid-take is not something the console
+        // allows, so a new one always starts from its top.
+        if (phase.value !== 'recording' && phase.value !== 'paused') said = 0
+        break
       case 'plate': plateVisible.value = m.value; break
       case 'arrow': arrowAt.value = m.value; break
       case 'arm': void armMic(m.value); break

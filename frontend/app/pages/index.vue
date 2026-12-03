@@ -6,7 +6,7 @@
  */
 const studio = useStudio()
 const transport = useTransport()
-const { reading, error, takes, quotes, keptSeconds, overBudget } = studio
+const { reading, error, takes, quotes, keptSeconds } = studio
 const { state, connected, notice, countdown, nextQuote, playing, recording, paused, busy } = transport
 
 type Scope = 'lectura' | 'montaje' | 'render'
@@ -165,6 +165,15 @@ function stepLine(delta: number) {
 watch(
   () => [transport.paragraph.value, transport.connected.value, studio.inlineCaptions(transport.paragraph.value)] as const,
   ([index, connected]) => { if (connected) transport.showCaptions(studio.inlineCaptions(index)) },
+  { immediate: true, deep: true },
+)
+
+// And how to follow the chosen paragraph while it is recorded: the page moves
+// at your spoken pace and only while you talk (usePace, presentador.vue).
+const pace = usePace()
+watch(
+  () => [transport.paragraph.value, transport.connected.value, pace.followVoice.value, pace.followOf(transport.paragraph.value)] as const,
+  ([index, connected, on]) => { if (connected) transport.follow(on ? pace.followOf(index) : null) },
   { immediate: true, deep: true },
 )
 
@@ -384,24 +393,6 @@ function onKey(e: KeyboardEvent) {
           </div>
         </div>
 
-        <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave p-3">
-          <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
-            <span>Velocidad del texto</span>
-            <span class="tabular">{{ state.speed }} px/s</span>
-          </div>
-          <USlider
-            :model-value="state.speed"
-            :min="8"
-            :max="40"
-            :step="1"
-            size="xs"
-            @update:model-value="v => transport.setSpeed(Number(v))"
-          />
-          <p class="text-[11px] text-score-faint mt-2">
-            A esta velocidad la lectura dura {{ clock(projected) }}.
-            <span v-if="overBudget" class="text-warning">Se pasa de 25 min.</span>
-          </p>
-        </div>
 
       </aside>
     </section>

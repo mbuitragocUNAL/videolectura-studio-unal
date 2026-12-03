@@ -375,6 +375,9 @@ export const useTransport = () => {
     send('plate', !state.value.plate)
   }
   const putArrow = (at: number | null) => send('arrow', at)
+  /** How the presentation follows the chosen paragraph while it records (usePace.followOf), or null to hold still. */
+  const follow = (f: { from: number; to: number; pageWords: number; pauses: { at: number; length: number }[]; rate: number } | null) =>
+    send('follow', f && { from: f.from, to: f.to, pageWords: f.pageWords, rate: f.rate, pauses: f.pauses.map(p => ({ at: p.at, length: p.length })) })
   /** The captions to read inside the chosen paragraph, for the presentation. */
   const showCaptions = (list: { figura: string; nombre: string; pie: string; antes: string }[]) =>
     send('captions', list.map(({ figura, nombre, pie, antes }) => ({ figura, nombre, pie, antes })))
@@ -402,7 +405,7 @@ export const useTransport = () => {
     state, connected, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
     nextQuote, playing, playingQuote,
     recording, paused, armed, busy, deviceLabel,
-    connect, disconnect, openPresenter, showCaptions,
+    connect, disconnect, openPresenter, showCaptions, follow,
     armMic, refreshDevices, toggleMute,
     playNext, replayPrevious, playQuote, currentQuote, stopChain,
     startTake, pauseTake, resumeTake, stopTake, discardTake,

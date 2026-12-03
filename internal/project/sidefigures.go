@@ -204,4 +204,3 @@ func sentenceEnd(text []rune, i int) int {
 	}
 	return len(text)
 }
-

@@ -100,8 +100,8 @@ Cada toma se sube sola con sus citas, su envolvente y la traza del scroll.
 | `P` | volver a sonarla |
 | `Esc` | cortarla |
 | `Av Pág` / `Re Pág` | el siguiente párrafo / el anterior |
-| `espacio` | correr / pausar el scroll |
-| `↑` `↓` | velocidad ±1 px/s |
+| `espacio` | correr / pausar el scroll a mano (aparte de «sigue tu voz», que lo mueve solo al grabar) |
+| `↑` `↓` | velocidad de ese scroll a mano ±1 px/s |
 | `←` `→` | una línea atrás / adelante (con `shift`, diez) |
 | | La línea que lees va al 40% de la pantalla, no arriba del todo. |
 | `L` / `A` | lámina / flecha |

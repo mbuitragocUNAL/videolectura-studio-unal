@@ -5,10 +5,10 @@ import type { Take } from '~/composables/useStudio'
  * Every take of the chosen paragraph, newest first.
  *
  * The list only ever showed "4×" beside a paragraph: how many times, not which
- * one is used, how long each was, or what they sounded like. The render uses
- * the newest; the rest stay on disk and come back if the newer ones are
- * deleted. Here each can be heard, so choosing which to keep is listening,
- * not guessing.
+ * one is used, how long each was, or what they sounded like. Here each can be
+ * heard, any of them can be the one the video uses (session.go Choose: the
+ * chosen one wins over newer takes until the paragraph is recorded again), and
+ * any of them can be deleted, not only the newest.
  */
 const props = defineProps<{ paragraph: number }>()
 
@@ -55,11 +55,19 @@ watch(() => props.paragraph, stop)
 watch(() => transport.recording.value, (r) => { if (r) stop() })
 onUnmounted(stop)
 
-const deleting = ref(false)
+const working = ref(false)
+/** The take waiting for «¿Borrarla?» to be confirmed: deleting erases its audio. */
+const confirming = ref<number | null>(null)
+watch(() => props.paragraph, () => { confirming.value = null })
+
 async function discard(id: number) {
   if (playing.value === id) stop()
-  deleting.value = true
-  try { await studio.deleteTake(id) } finally { deleting.value = false }
+  working.value = true
+  try { await studio.deleteTake(id) } finally { working.value = false; confirming.value = null }
+}
+async function choose(id: number) {
+  working.value = true
+  try { await studio.chooseTake(id) } finally { working.value = false }
 }
 </script>
 
@@ -74,7 +82,7 @@ async function discard(id: number) {
     <p v-if="!takes.length" class="text-[13px] text-score-faint">Todavía no lo has grabado.</p>
     <ul v-else class="grid gap-1 max-h-[176px] overflow-y-auto pr-1">
       <li
-        v-for="(t, k) in takes"
+        v-for="t in takes"
         :key="t.id"
         class="group relative flex items-center gap-2 h-[34px] px-2 rounded-[5px] text-[13px] overflow-hidden"
         :class="t.id === inUse ? 'bg-score-tint/[0.07]' : ''"
@@ -101,24 +109,40 @@ async function discard(id: number) {
           class="text-[11px] font-semibold text-[var(--color-voice-zenon)]"
           :title="`El micrófono saturó ${t.clips} ${t.clips === 1 ? 'vez' : 'veces'} en esta toma`"
         >satura</span>
-        <span class="ml-auto shrink-0 whitespace-nowrap text-[12px]" :class="t.id === inUse ? 'text-[var(--color-voice-glaucon)] font-semibold' : 'text-score-faint'">
-          {{ t.id === inUse ? 'en uso' : k === 0 ? 'vacía' : 'anterior' }}
-        </span>
-        <UButton
-          v-if="k === 0"
-          size="xs"
-          variant="ghost"
-          icon="i-lucide-trash-2"
-          class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 !text-[var(--color-voice-zenon)]"
-          :disabled="deleting || transport.busy.value"
-          :aria-label="takes.length > 1 ? 'Borrar esta toma y volver a la anterior' : 'Borrar esta toma'"
-          :title="takes.length > 1 ? 'Borrar esta toma y volver a la anterior' : 'Borrar esta toma'"
-          @click="discard(t.id)"
-        />
+        <template v-if="confirming === t.id">
+          <span class="ml-auto shrink-0 whitespace-nowrap text-[12px] text-[var(--color-voice-zenon)]">¿Borrarla?</span>
+          <UButton size="xs" color="error" variant="soft" :disabled="working" @click="discard(t.id)">Borrar</UButton>
+          <UButton size="xs" color="neutral" variant="ghost" :disabled="working" @click="confirming = null">No</UButton>
+        </template>
+        <template v-else>
+          <span v-if="t.id === inUse" class="ml-auto shrink-0 whitespace-nowrap text-[12px] text-[var(--color-voice-glaucon)] font-semibold">
+            en uso
+          </span>
+          <UButton
+            v-else
+            size="xs"
+            color="neutral"
+            variant="outline"
+            class="ml-auto shrink-0"
+            :disabled="working || transport.busy.value || kept(t) <= 0"
+            :title="kept(t) <= 0 ? 'Quedó vacía al cortarla' : 'Que el video use esta toma'"
+            @click="choose(t.id)"
+          >Usar esta</UButton>
+          <UButton
+            size="xs"
+            variant="ghost"
+            icon="i-lucide-trash-2"
+            class="shrink-0 !text-[var(--color-voice-zenon)]"
+            :disabled="working || transport.busy.value"
+            aria-label="Borrar esta toma"
+            title="Borrar esta toma"
+            @click="confirming = t.id"
+          />
+        </template>
       </li>
     </ul>
     <p v-if="takes.length > 1" class="mt-1.5 text-[12px] text-score-faint">
-      El video usa la más reciente. Para volver a una anterior, borra las de encima.
+      El video usa la que diga «en uso». Si vuelves a grabar el párrafo, pasa a usar la nueva.
     </p>
   </section>
 </template>

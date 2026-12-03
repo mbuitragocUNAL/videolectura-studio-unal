@@ -95,6 +95,8 @@ export interface Take {
   levels: Level[] | null
   /** Moments the microphone hit full scale while recording (0 or absent: none). */
   clips?: number
+  /** Picked by the reader over the newer takes of its paragraph. */
+  elegida?: boolean
   trace: TracePoint[] | null
   recordedAt: string
 }
@@ -136,6 +138,11 @@ export const useStudio = () => {
 
   async function patchTake(id: number, body: Partial<{ label: string; cuts: Cut[]; cues: Cue[] }>) {
     session.value = await $fetch<Session>(`/api/takes/${id}`, { method: 'PATCH', body })
+  }
+
+  /** Make this take the one its paragraph uses (session.go Choose). */
+  async function chooseTake(id: number) {
+    session.value = await $fetch<Session>(`/api/takes/${id}`, { method: 'PATCH', body: { elegida: true } })
   }
 
   async function deleteTake(id: number) {
@@ -312,15 +319,9 @@ export const useStudio = () => {
     return out.sort((a, b) => a.at - b.at)
   }
 
-  /** The newest kept take showing a figure with its caption, if recorded. */
+  /** The take used for a figure with its caption, if recorded: the chosen one, else the newest. */
   function figureTake(id: string) {
-    const all = takes.value
-      .filter(t => t.plate && (t.figure ?? '') === id)
-      .sort((a, b) => a.id - b.id)
-    const newest = all[all.length - 1]
-    if (!newest) return null
-    const removed = (newest.cuts ?? []).reduce((s, c) => s + (c.to - c.from), 0)
-    return newest.duration - removed > 0 ? newest : null
+    return used(takes.value.filter(t => t.plate && (t.figure ?? '') === id))
   }
 
   /**
@@ -375,17 +376,14 @@ export const useStudio = () => {
   }
 
   /**
-   * The take of a paragraph that the render will actually use: the newest one,
-   * and only if its cuts left something. Reading a paragraph again supersedes
+   * The take of a paragraph that the render will actually use: the one the
+   * reader chose, else the newest, and only if its cuts left something.
+   * Reading a paragraph again supersedes
    * the earlier attempt rather than adding a second copy of the sentence, and
    * a take cut down to nothing is no take at all.
    */
   function takeOfParagraph(index: number) {
-    const all = takesOfParagraph(index)
-    const newest = all[all.length - 1]
-    if (!newest) return null
-    const removed = (newest.cuts ?? []).reduce((s, c) => s + (c.to - c.from), 0)
-    return newest.duration - removed > 0 ? newest : null
+    return used(takesOfParagraph(index))
   }
 
   /** The paragraph the reader's eye is in. */
@@ -412,7 +410,7 @@ export const useStudio = () => {
     for (const t of takes.value) {
       const key = `${t.paragraph}|${t.plate ? 1 : 0}|${(t as any).figure ?? ''}`
       const seen = newest.get(key)
-      if (!seen || seen.id < t.id) newest.set(key, t)
+      if (!seen || preferred(t, seen)) newest.set(key, t)
     }
     return [...newest.values()]
   })
@@ -508,9 +506,23 @@ export const useStudio = () => {
     takes, quotes, groups, sections, lines, paragraphs, paragraphAt, takeOfParagraph, takesOfParagraph, quoteTails,
     quoteOfParagraph, firedQuotes, figureEvents, figureTake, figureName, inlineCaptions,
     speakerLabel, saysTheName, turnsToRedo, nextToRecord,
-    keptSeconds, overBudget, inUse,
+    keptSeconds, overBudget, inUse, chooseTake,
     colourOf, quoteById, groupOfQuote, groupDuration, lineAt, positionAt,
   }
+}
+
+/** Whether take a wins over b for the same paragraph: the chosen one, else the newest (session.go). */
+function preferred(a: Take, b: Take) {
+  if (!!a.elegida !== !!b.elegida) return !!a.elegida
+  return a.id > b.id
+}
+
+/** The take a paragraph uses among its takes, if its cuts left anything of it. */
+function used(list: Take[]) {
+  const pick = list.reduce<Take | null>((best, t) => (!best || preferred(t, best) ? t : best), null)
+  if (!pick) return null
+  const removed = (pick.cuts ?? []).reduce((s, c) => s + (c.to - c.from), 0)
+  return pick.duration - removed > 0 ? pick : null
 }
 
 /** Where a figure's name appears in a text, as a whole word (sidefigures.go mention). */

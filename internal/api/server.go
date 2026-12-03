@@ -305,6 +305,7 @@ func (s *Server) postTake(w http.ResponseWriter, r *http.Request) {
 		RecordedAt: time.Now().UTC(),
 	}
 	out, err := s.store.Update(func(sess *project.Session) error {
+		sess.ClearChoice(take)
 		sess.Takes = append(sess.Takes, take)
 		return nil
 	})
@@ -317,9 +318,11 @@ func (s *Server) postTake(w http.ResponseWriter, r *http.Request) {
 
 // takePatch carries the editable parts of a take.
 type takePatch struct {
-	Label *string        `json:"label"`
-	Cuts  *[]project.Cut `json:"cuts"`
-	Cues  *[]project.Cue `json:"cues"`
+	// Elegida true makes this take the one its paragraph uses.
+	Elegida *bool          `json:"elegida"`
+	Label   *string        `json:"label"`
+	Cuts    *[]project.Cut `json:"cuts"`
+	Cues    *[]project.Cue `json:"cues"`
 }
 
 func (s *Server) patchTake(w http.ResponseWriter, r *http.Request) {
@@ -346,6 +349,13 @@ func (s *Server) patchTake(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Cues != nil {
 			take.Cues = *body.Cues
+		}
+		if body.Elegida != nil {
+			if *body.Elegida {
+				sess.Choose(id)
+			} else {
+				take.Chosen = false
+			}
 		}
 		return nil
 	})

@@ -45,9 +45,17 @@ Junto a la vista previa:
   esa meta: verde a buen ritmo, roja si ya la pasaste. Es solo visual: un tic
   sonoro quedaría en la toma. Abajo dice a cuántas palabras por minuto lees y en
   cuánto quedaría la lectura completa a ese paso.
+- **La presentación sigue tu voz** (se puede apagar en Ritmo). Ya no hay una
+  velocidad fija: mientras grabas, la página avanza a tu ritmo de voz, medido en
+  tus propias tomas, solo mientras hablas (o suena una cita), y se queda quieta
+  en tus pausas y mientras lees un pie. Un párrafo que cabe en la pantalla no se
+  mueve; uno largo empieza a subir cuando la línea que lees pasa la altura de
+  los ojos.
 - **Tomas de este párrafo.** Todas, de la más reciente a la más vieja, con su
-  duración, cuándo se grabó, si satura, y cuál usa el video (la más reciente).
-  Cada una se puede escuchar. Para volver a una anterior, borra las de encima.
+  duración, cuándo se grabó, si satura y cuál usa el video («en uso»). Cada una
+  se puede escuchar, **usar** (aunque haya otras más nuevas) o **borrar** (pide
+  confirmar: borra el audio). Si vuelves a grabar el párrafo, pasa a usar la
+  nueva.
 A la derecha, el panel de grabación, las citas y las secciones.
 
 Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación se
@@ -81,8 +89,8 @@ la entrada y grábala otra vez.
 | `Av Pág` / `Re Pág` | párrafo siguiente / anterior |
 | `N` | suena la cita de este párrafo |
 | `P` / `Esc` | volver a sonarla / cortarla |
-| `espacio` | correr o pausar el texto en la presentación |
-| `↑` `↓` | velocidad del texto |
+| `espacio` | correr o pausar el texto a mano (si apagaste «sigue tu voz») |
+| `↑` `↓` | velocidad de ese avance a mano |
 | `L` | grabar aparte el pie de una figura (si no lo leíste dentro del párrafo) |
 
 ## Las figuras (2.d y 2.e)

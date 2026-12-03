@@ -85,3 +85,31 @@ func TestOrderedTakesKeepsTheNewestPlate(t *testing.T) {
 		t.Fatalf("got %d takes starting with %d; want 1, id 2", len(got), got[0].ID)
 	}
 }
+
+func TestOrderedTakesUsesTheChosenTakeOverNewerOnes(t *testing.T) {
+	s := Session{Takes: []Take{
+		{ID: 1, Paragraph: 3, Duration: 10},
+		{ID: 2, Paragraph: 3, Duration: 12},
+		{ID: 3, Paragraph: 3, Duration: 1},
+	}}
+	if got := s.OrderedTakes(); len(got) != 1 || got[0].ID != 3 {
+		t.Fatalf("without a choice the newest is used, got %+v", got)
+	}
+	if !s.Choose(1) {
+		t.Fatal("Choose(1) found no take")
+	}
+	if got := s.OrderedTakes(); len(got) != 1 || got[0].ID != 1 {
+		t.Fatalf("the chosen take is used, got %+v", got)
+	}
+	s.Choose(2)
+	if s.Takes[0].Chosen || !s.Takes[1].Chosen {
+		t.Fatalf("choosing another clears the first: %+v", s.Takes)
+	}
+	// Recording the paragraph again is choosing the new take.
+	fresh := Take{ID: 4, Paragraph: 3, Duration: 9}
+	s.ClearChoice(fresh)
+	s.Takes = append(s.Takes, fresh)
+	if got := s.OrderedTakes(); got[0].ID != 4 {
+		t.Fatalf("a new take wins after ClearChoice, got %+v", got)
+	}
+}

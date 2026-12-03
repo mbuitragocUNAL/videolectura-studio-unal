@@ -49,7 +49,11 @@ type Take struct {
 	Levels []Level      `json:"levels,omitempty"`
 	Trace  []TracePoint `json:"trace,omitempty"`
 	// Clips counts the moments the microphone hit full scale while recording.
-	Clips      int       `json:"clips,omitempty"`
+	Clips int `json:"clips,omitempty"`
+	// Chosen marks the take the reader picked for its paragraph over the
+	// newer ones. Without a choice the newest is used; recording the
+	// paragraph again clears it, since re-reading is choosing the new take.
+	Chosen     bool      `json:"elegida,omitempty"`
 	RecordedAt time.Time `json:"recordedAt"`
 }
 
@@ -236,7 +240,7 @@ func (s *Session) OrderedTakes() []Take {
 		newest := map[slot]Take{}
 		for _, t := range s.Takes {
 			key := slot{t.Paragraph, t.Plate, t.Figure}
-			if seen, ok := newest[key]; ok && seen.ID > t.ID {
+			if seen, ok := newest[key]; ok && preferred(seen, t) {
 				continue
 			}
 			newest[key] = t
@@ -275,6 +279,47 @@ func (s *Session) OrderedTakes() []Take {
 		}
 	}
 	return out
+}
+
+// preferred says whether a wins over b for the same paragraph: the chosen
+// one, else the newest.
+func preferred(a, b Take) bool {
+	if a.Chosen != b.Chosen {
+		return a.Chosen
+	}
+	return a.ID > b.ID
+}
+
+// sameSlot says whether two takes fill the same place in the video: the same
+// paragraph's reading, or the same figure's caption recorded apart.
+func sameSlot(a, b Take) bool {
+	return a.Paragraph == b.Paragraph && a.Plate == b.Plate && a.Figure == b.Figure
+}
+
+// Choose makes the take with this id the one its paragraph uses, and clears
+// the choice on the others of the same paragraph.
+func (s *Session) Choose(id int) bool {
+	t, ok := s.TakeByID(id)
+	if !ok {
+		return false
+	}
+	chosen := *t
+	for i := range s.Takes {
+		if sameSlot(s.Takes[i], chosen) {
+			s.Takes[i].Chosen = s.Takes[i].ID == id
+		}
+	}
+	return true
+}
+
+// ClearChoice drops any choice among the takes that share t's place, so a
+// fresh recording of the paragraph is the one used.
+func (s *Session) ClearChoice(t Take) {
+	for i := range s.Takes {
+		if sameSlot(s.Takes[i], t) {
+			s.Takes[i].Chosen = false
+		}
+	}
 }
 
 func (s Session) clone() Session {
