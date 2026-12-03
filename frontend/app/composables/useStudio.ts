@@ -512,7 +512,7 @@ export const useStudio = () => {
 }
 
 /** Whether take a wins over b for the same paragraph: the chosen one, else the newest (session.go). */
-function preferred(a: Take, b: Take) {
+export function preferred(a: Take, b: Take) {
   if (!!a.elegida !== !!b.elegida) return !!a.elegida
   return a.id > b.id
 }

@@ -8,6 +8,7 @@
  * splice is still cheap to fix.
  */
 import type { Take } from './useStudio'
+import { preferred } from './useStudio'
 
 /** One stretch of one take, placed on the finished video's clock. */
 export interface Segment {
@@ -44,7 +45,11 @@ export const useMontage = () => {
       // And which figure: a paragraph can name two.
       const slot = `${take.paragraph}:${take.plate ? `lamina:${take.figure ?? ''}` : 'lectura'}`
       const seen = newest.get(slot)
-      if (!seen || take.id > seen.id) newest.set(slot, take)
+      // The take the reader chose («Usar esta»), else the newest: the rule
+      // the render uses (session.go, preferred). Picking the newest here
+      // alone made the preview play a take the video does not use, and
+      // «borrarlas» delete the one it does.
+      if (!seen || preferred(take, seen)) newest.set(slot, take)
     }
     return [...newest.values()]
       .filter(t => t.duration - removedBy(t.cuts ?? []) > 0)

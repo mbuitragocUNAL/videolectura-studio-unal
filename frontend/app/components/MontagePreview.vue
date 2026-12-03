@@ -16,13 +16,15 @@ const montage = useMontage()
 const { segments, total, missing, superseded } = montage
 
 const purging = ref(false)
+/** Deleting erases the audio for good, so the link asks once before it does. */
+const confirmingPurge = ref(false)
 
 /** Clear out the takes the video is not using, once you are happy with it. */
 async function purge() {
   purging.value = true
   try {
     for (const take of [...superseded.value]) await studio.deleteTake(take.id)
-  } finally { purging.value = false }
+  } finally { purging.value = false; confirmingPurge.value = false }
 }
 
 const emit = defineEmits<{ edit: [takeId: number] }>()
@@ -244,15 +246,24 @@ const overBudget = computed(() => total.value > 25 * 60)
       </span>
       <!-- Re-reading a paragraph leaves the earlier attempt on disk and out of
            the video. Saying so beats letting the folder quietly fill up. -->
+      <span
+        v-if="superseded.length && confirmingPurge"
+        class="flex items-center gap-1.5 normal-case tracking-normal text-[12px]"
+        :class="missing.length ? 'ml-2' : 'ml-auto'"
+      >
+        <span class="text-[var(--color-voice-zenon)]">¿Borrar {{ superseded.length }} {{ superseded.length === 1 ? 'toma' : 'tomas' }} que el video no usa? Su audio se pierde.</span>
+        <UButton size="xs" color="error" variant="soft" :loading="purging" @click="purge">Borrar</UButton>
+        <UButton size="xs" color="neutral" variant="ghost" :disabled="purging" @click="confirmingPurge = false">No</UButton>
+      </span>
       <button
-        v-if="superseded.length"
+        v-else-if="superseded.length"
         class="normal-case tracking-normal text-[12px] text-score-dim hover:text-highlighted underline underline-offset-2"
         :class="missing.length ? 'ml-2' : 'ml-auto'"
         :disabled="purging"
         :title="superseded.map(t => t.label).join('\n')"
-        @click="purge"
+        @click="confirmingPurge = true"
       >{{ superseded.length }}
-        {{ superseded.length === 1 ? 'toma descartada' : 'tomas descartadas' }} · borrarlas</button>
+        {{ superseded.length === 1 ? 'toma que el video no usa' : 'tomas que el video no usa' }} · borrarlas</button>
     </div>
 
     <div class="flex gap-2.5 min-h-0">
