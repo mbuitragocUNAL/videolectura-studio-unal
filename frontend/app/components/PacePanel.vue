@@ -79,6 +79,9 @@ const fmt = (s: number) => {
         <span v-if="live !== null" :class="tone === 'slow' ? 'text-[var(--color-voice-zenon)]' : 'text-score-dim'">
           Grabando {{ fmt(live) }} de ~{{ fmt(goalHere) }}<template v-if="tone === 'slow'"> · ya pasaste la meta</template>
         </span>
+        <span v-else-if="lastHere !== null && pace.incomplete(paragraph)" class="text-warning">
+          La toma en uso dura {{ fmt(lastHere) }}: parece incompleta. Elige otra en Tomas o vuelve a grabarla.
+        </span>
         <span v-else-if="lastHere !== null" class="text-score-dim">
           La toma en uso dura {{ fmt(lastHere) }}:
           <template v-if="tone === 'ok'">a buen ritmo.</template>

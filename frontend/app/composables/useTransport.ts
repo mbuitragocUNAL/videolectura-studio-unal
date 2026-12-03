@@ -139,6 +139,10 @@ export const useTransport = () => {
           countdown.value = m.n
           if (typeof window !== 'undefined') window.focus()
           break
+        case 'countdown-cancelled':
+          countdown.value = null
+          notice.value = 'Toma cancelada antes de empezar: no se grabó nada.'
+          break
         case 'recording-started':
           countdown.value = null
           takeFrom.value = m.from ?? state.value.f
@@ -290,6 +294,8 @@ export const useTransport = () => {
     notice.value = null
     send('record')
   }
+  /** Stop the 3·2·1 before anything is recorded. */
+  const cancelCountdown = () => send('cancel-countdown')
   const pauseTake = () => send('pause')
   const resumeTake = () => send('resume')
   const stopTake = () => { stopChain(); send('stop') }
@@ -376,8 +382,8 @@ export const useTransport = () => {
   }
   const putArrow = (at: number | null) => send('arrow', at)
   /** How the presentation follows the chosen paragraph while it records (usePace.followOf), or null to hold still. */
-  const follow = (f: { from: number; to: number; pageWords: number; pauses: { at: number; length: number }[]; rate: number } | null) =>
-    send('follow', f && { from: f.from, to: f.to, pageWords: f.pageWords, rate: f.rate, pauses: f.pauses.map(p => ({ at: p.at, length: p.length })) })
+  const follow = (f: { from: number; to: number; pageWords: number; pauses: { at: number; length: number }[]; rate: number; threshold: number } | null) =>
+    send('follow', f && { from: f.from, to: f.to, pageWords: f.pageWords, rate: f.rate, threshold: f.threshold, pauses: f.pauses.map(p => ({ at: p.at, length: p.length })) })
   /** The captions to read inside the chosen paragraph, for the presentation. */
   const showCaptions = (list: { figura: string; nombre: string; pie: string; antes: string }[]) =>
     send('captions', list.map(({ figura, nombre, pie, antes }) => ({ figura, nombre, pie, antes })))
@@ -405,7 +411,7 @@ export const useTransport = () => {
     state, connected, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
     nextQuote, playing, playingQuote,
     recording, paused, armed, busy, deviceLabel,
-    connect, disconnect, openPresenter, showCaptions, follow,
+    connect, disconnect, openPresenter, showCaptions, follow, cancelCountdown,
     armMic, refreshDevices, toggleMute,
     playNext, replayPrevious, playQuote, currentQuote, stopChain,
     startTake, pauseTake, resumeTake, stopTake, discardTake,

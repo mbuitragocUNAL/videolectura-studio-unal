@@ -13,10 +13,18 @@
  * The second is measured on the same microphone samples the presentation uses
  * to move the page (Take.levels, 20 per second), with the same threshold, so
  * the speed it learns is the speed it plays back.
+ *
+ * That threshold follows the microphone. A fixed one (0.02) read a quiet
+ * microphone's softer syllables as silence: lectura 29, recorded at a fifth of
+ * lectura 22's level, came out at 425 words per minute of voice, and the page
+ * would have run away from the reader. Each take now sets its own: 15 % of
+ * its loud end (90th percentile), never below the room's hiss.
  */
 
-/** RMS above which a sample counts as voice; speech sits near 0.09, silence below 0.01. */
-export const VOICE_RMS = 0.02
+/** Voice threshold before any take has measured the microphone. */
+export const VOICE_RMS = 0.01
+/** Plausible words per second of voice (90 to 270 per minute), whatever the measurement says. */
+const RATE_RANGE = [1.5, 4.5] as const
 /** Words per spoken second before any take exists to measure: about 160 per minute of voice. */
 const DEFAULT_RATE = 2.7
 
@@ -79,31 +87,62 @@ export const usePace = () => {
     return p ? target(p) : 0
   }
 
+  /**
+   * A take far too short for its words (faster than 400 per minute) is not a
+   * reading of the paragraph: a false start, a take stopped at once. It still
+   * is what the video uses, so Ritmo says so, but it would make nonsense of
+   * the overall pace.
+   */
+  function incomplete(index: number) {
+    const p = plan.value.find(x => x.index === index)
+    const k = kept(index)
+    if (!p || k === null || p.words < 8) return false
+    return ((p.words - p.quoteWords) / Math.max(0.1, k - p.quote)) * 60 > 400
+  }
+
   function kept(index: number) {
     const t = studio.takeOfParagraph(index)
     if (!t) return null
     return Math.max(0, t.duration - (t.cuts ?? []).reduce((s, c) => s + (c.to - c.from), 0))
   }
 
-  /** Words per second of voice, over the takes in use that kept their levels. */
-  const voiceRate = computed(() => {
+  /** A take's voice threshold: 15 % of its loud end, above the hiss; null for a take with no speech in it. */
+  function thresholdOf(levels: { r: number }[]) {
+    const r = levels.map(l => l.r).sort((a, b) => a - b)
+    const at = (q: number) => r[Math.min(r.length - 1, Math.floor(r.length * q))] ?? 0
+    if (at(0.9) < 0.012) return null
+    return Math.max(0.15 * at(0.9), 1.5 * at(0.1), 0.003)
+  }
+
+  /** Your voice: words per second spoken and the threshold it was measured at, over the takes in use. */
+  const voice = computed(() => {
     let said = 0
     let voiced = 0
+    const thresholds: number[] = []
     for (const p of plan.value) {
       const t = studio.takeOfParagraph(p.index)
       const L = t?.levels
       if (!t || !L || L.length < 20 || t.cuts?.length) continue
+      const th = thresholdOf(L)
+      if (th === null) continue
       let v = 0
       for (let i = 1; i < L.length; i++) {
-        if (L[i]!.r > VOICE_RMS) v += L[i]!.t - L[i - 1]!.t
+        if (L[i]!.r > th) v += L[i]!.t - L[i - 1]!.t
       }
       if (v < 2) continue
       said += Math.max(0, p.words - p.quoteWords)
       voiced += v
+      thresholds.push(th)
     }
-    return voiced >= 20 ? said / voiced : DEFAULT_RATE
+    thresholds.sort((a, b) => a - b)
+    const threshold = thresholds.length ? thresholds[Math.floor(thresholds.length / 2)]! : VOICE_RMS
+    const rate = voiced >= 20
+      ? Math.min(RATE_RANGE[1], Math.max(RATE_RANGE[0], said / voiced))
+      : DEFAULT_RATE
+    return { rate, threshold, measured: voiced >= 20 }
   })
-  const measured = computed(() => voiceRate.value !== DEFAULT_RATE)
+  const voiceRate = computed(() => voice.value.rate)
+  const measured = computed(() => voice.value.measured)
 
   /** The whole reading: what is recorded against its share of the goal, and where it lands. */
   const overall = computed(() => {
@@ -114,7 +153,7 @@ export const usePace = () => {
     let rest = 0
     for (const p of plan.value) {
       const k = kept(p.index)
-      if (k === null) { rest += target(p); continue }
+      if (k === null || incomplete(p.index)) { rest += target(p); continue }
       done += k
       doneGoal += target(p)
       doneWords += p.words
@@ -143,7 +182,7 @@ export const usePace = () => {
       at: words(p.text.slice(0, c.at)),
       length: words(c.pie),
     }))
-    return { from: p.f, to: p.fEnd, pageWords, pauses, rate: voiceRate.value }
+    return { from: p.f, to: p.fEnd, pageWords, pauses, rate: voice.value.rate, threshold: voice.value.threshold }
   }
 
   /** Whether the presentation's page follows your voice while you record. */
@@ -152,6 +191,6 @@ export const usePace = () => {
   return {
     followVoice,
     GOALS: GOAL_MINUTES.map(m => ({ label: `${m} min`, value: m * 60 })),
-    goal, setGoal, plan, perWord, target, targetOf, kept, overall, voiceRate, measured, followOf,
+    goal, setGoal, plan, perWord, target, targetOf, kept, incomplete, overall, voiceRate, measured, followOf,
   }
 }

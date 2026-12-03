@@ -58,7 +58,7 @@ const captions = ref<{ figura: string; nombre: string; pie: string; antes: strin
  *
  * The page used to scroll at a speed set by hand, which no reader keeps. Now
  * each microphone sample loud enough to be voice (the same 20 per second the
- * take keeps as its levels, with the same threshold the console measured your
+ * take keeps as its levels, with the threshold the console measured your
  * pace on) moves `said` forward at your words per second of voice; silence
  * moves nothing, so the page waits at every pause. A quote playing (the mic is
  * muted then) counts as voice: its words are on the page too. While a caption
@@ -66,7 +66,7 @@ const captions = ref<{ figura: string; nombre: string; pie: string; antes: strin
  * it there. The line reached is kept at the eye line, never above where the
  * paragraph was placed, so a paragraph that fits on screen does not move.
  */
-interface Follow { from: number; to: number; pageWords: number; rate: number; pauses: { at: number; length: number }[] }
+interface Follow { from: number; to: number; pageWords: number; rate: number; threshold?: number; pauses: { at: number; length: number }[] }
 const follow = ref<Follow | null>(null)
 let said = 0
 let floorY = 0
@@ -106,13 +106,23 @@ const count = ref<number | null>(null)
  * Each number is also broadcast so the console shows the same figure — and so
  * the console can pull keyboard focus back from the picker that just closed.
  */
-function runCountdown(): Promise<void> {
+let countdownCancelled = false
+
+/** Resolves true when the count reaches zero, false if the console cancelled it (Esc). */
+function runCountdown(): Promise<boolean> {
+  countdownCancelled = false
   return new Promise((resolve) => {
     let n = COUNTDOWN
     const tick = () => {
+      if (countdownCancelled) {
+        count.value = null
+        channel?.postMessage({ type: 'countdown-cancelled' })
+        resolve(false)
+        return
+      }
       count.value = n
       channel?.postMessage({ type: 'countdown', n })
-      if (n === 0) { resolve(); return }
+      if (n === 0) { resolve(true); return }
       n -= 1
       setTimeout(tick, 1000)
     }
@@ -326,7 +336,7 @@ function startMeter(stream: MediaStream) {
     channel?.postMessage({ type: 'level', rms, peak: muted.value ? 0 : peak })
 
     const nowMs = performance.now()
-    if (phase.value === 'recording' && follow.value && (muted.value || rms > VOICE_RMS)) {
+    if (phase.value === 'recording' && follow.value && (muted.value || rms > (follow.value.threshold ?? VOICE_RMS))) {
       said += Math.min(0.2, (nowMs - lastVoice) / 1000) * follow.value.rate
     }
     lastVoice = nowMs
@@ -372,7 +382,7 @@ async function startRecording() {
     // Only the microphone: the picture is rendered from the typeset text.
     // Count down first, so the reader starts on one and the take has no dead
     // air or fumbling at its head.
-    await runCountdown()
+    if (!await runCountdown()) return
     count.value = null
 
     const recorder = new MediaRecorder(
@@ -595,6 +605,7 @@ onMounted(async () => {
       case 'devices': void listDevices().then(report); break
       case 'mute': muted.value = !!m.value; applyMute(); break
       case 'record': void startRecording(); break
+      case 'cancel-countdown': countdownCancelled = true; break
       case 'pause': pauseRecording(); break
       case 'resume': resumeRecording(); break
       case 'stop': stopRecording(); break

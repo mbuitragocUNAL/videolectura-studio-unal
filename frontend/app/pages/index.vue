@@ -112,6 +112,12 @@ onUnmounted(() => {
 })
 
 /** Projected runtime of the whole reading at the current scroll speed. */
+/** The first words of the paragraph about to be recorded, for the countdown. */
+const firstWords = computed(() => {
+  const text = studio.paragraphs.value[transport.paragraph.value]?.text ?? ''
+  return text.split(/\s+/).slice(0, 8).join(' ')
+})
+
 const projected = computed(() => {
   const strip = reading.value?.altoTira ?? 0
   if (!strip || !state.value.speed) return 0
@@ -239,7 +245,10 @@ function onKey(e: KeyboardEvent) {
     case 'ArrowLeft': e.preventDefault(); stepLine(e.shiftKey ? -10 : -1); break
     case 'PageDown': e.preventDefault(); stepParagraph(1); break
     case 'PageUp': e.preventDefault(); stepParagraph(-1); break
-    case 'Escape': if (playing.value) transport.stopChain(); break
+    case 'Escape':
+      if (countdown.value !== null && countdown.value > 0) transport.cancelCountdown()
+      else if (playing.value) transport.stopChain()
+      break
   }
 }
 </script>
@@ -260,11 +269,7 @@ function onKey(e: KeyboardEvent) {
       <StepFlow :steps="steps" :current="scope" @select="v => (scope = v as Scope)" />
 
       <div class="ml-auto flex items-center gap-3 shrink-0">
-        <div v-if="countdown !== null" class="flex items-baseline gap-2" role="status">
-          <span class="text-[20px] font-medium tabular text-[var(--color-voice-zenon)]">{{ countdown === 0 ? '●' : countdown }}</span>
-          <span class="text-[12px] text-score-dim">{{ countdown === 0 ? 'grabando' : 'prepárate' }}</span>
-        </div>
-        <div v-else-if="busy" class="flex items-baseline gap-2" role="status">
+        <div v-if="busy && countdown === null" class="flex items-baseline gap-2" role="status">
           <span class="text-[20px] font-medium tabular" :class="paused ? 'text-warning' : 'text-[var(--color-voice-zenon)]'">
             {{ paused ? '⏸' : '●' }} {{ clock(state.recorded) }}
           </span>
@@ -274,6 +279,35 @@ function onKey(e: KeyboardEvent) {
         <ThemeMenu />
       </div>
     </header>
+
+    <!-- The 3·2·1 before a take. It used to be a small number in the header,
+         easy to miss: pressing R seemed to do nothing for three seconds. Now
+         it takes the screen, says which paragraph and how it starts, and Esc
+         calls it off before anything is recorded. -->
+    <div
+      v-if="countdown !== null"
+      class="fixed inset-0 z-50 grid place-items-center bg-[var(--ui-bg)]/80 backdrop-blur-[2px]"
+      role="alertdialog"
+      aria-modal="true"
+      aria-live="assertive"
+      :aria-label="countdown > 0 ? `Empieza a grabar en ${countdown}` : 'Grabando'"
+    >
+      <div class="w-[min(560px,calc(100vw-32px))] rounded-xl border border-score-edge bg-score-stave px-8 py-7 text-center shadow-[0_20px_60px_rgba(0,0,0,.35)]">
+        <div class="text-[13px] font-medium text-score-dim">
+          {{ countdown > 0 ? `Grabando el ¶${transport.paragraph.value + 1} en` : 'Grabando' }}
+        </div>
+        <div :key="countdown" class="cuenta text-[120px] leading-none font-semibold tabular text-[var(--color-voice-zenon)] my-3">
+          {{ countdown > 0 ? countdown : '●' }}
+        </div>
+        <p v-if="firstWords" class="font-serif text-[17px] leading-[1.45] text-highlighted">
+          Empieza: «{{ firstWords }}…»
+        </p>
+        <p class="mt-4 text-[12px] text-score-dim">
+          <template v-if="countdown > 0"><UKbd value="Esc" /> cancela; no se graba nada.</template>
+          <template v-else>Lee ya. <UKbd value="S" /> termina la toma.</template>
+        </p>
+      </div>
+    </div>
 
     <UAlert
       v-if="error"
@@ -398,3 +432,13 @@ function onKey(e: KeyboardEvent) {
     </section>
   </div>
 </template>
+
+<style scoped>
+/* Each number lands with a small settle, so the change is seen, not read. */
+.cuenta { animation: cuenta 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes cuenta {
+  from { transform: scale(1.18); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .cuenta { animation: none; } }
+</style>
