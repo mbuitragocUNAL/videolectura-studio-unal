@@ -35,6 +35,8 @@ export interface PresenterState {
   deviceId: string | null
   devices: AudioDevice[]
   window: { w: number; h: number; dpr: number } | null
+  /** The build the presentation was loaded from; absent in pages from before it was reported. */
+  build?: string
 }
 
 const CHANNEL = 'estoc-studio'
@@ -89,6 +91,14 @@ export const useTransport = () => {
   }))
 
   const connected = useState('presenter-connected', () => false)
+  /**
+   * Why the presentation is not connected any more, when it was: it stopped
+   * answering (closed, or hidden long enough that Chrome slowed it to a
+   * crawl), or it is a page from before the studio was updated. Without this
+   * the console said «abierta» forever after the first message, and Grabar
+   * sent its command to a window that was no longer listening.
+   */
+  const presenterProblem = useState<'callada' | 'vieja' | null>('presenter-problem', () => null)
   const nextQuote = useState('next-quote', () => 0)
   const playing = useState('chain-playing', () => false)
   const playingQuote = useState('chain-quote', () => -1)
@@ -118,16 +128,40 @@ export const useTransport = () => {
   /** Which figure, when the take shows one. Empty for lectura 07's lámina. */
   const figure = useState('take-figure', () => '')
 
+  /** The presentation reports 10 times a second; 3 s of silence means it is gone or frozen. */
+  let lastState = 0
+  let watchdog: ReturnType<typeof setInterval> | null = null
+  const build = useRuntimeConfig().app.buildId
+
   function connect() {
     if (channel || typeof window === 'undefined') return
     channel = new BroadcastChannel(CHANNEL)
+    watchdog = setInterval(() => {
+      if (connected.value && Date.now() - lastState > 3000) {
+        connected.value = false
+        presenterProblem.value = 'callada'
+        // Its last report no longer holds: the microphone it had open is not
+        // a microphone this console can record with.
+        state.value.phase = 'idle'
+        countdown.value = null
+      }
+    }, 1000)
     channel.onmessage = (e) => {
       const m = e.data
       if (!m) return
       switch (m.type) {
         case 'state':
+          lastState = Date.now()
           Object.assign(state.value, m.state)
+          // A presentation opened before the studio was rebuilt speaks an
+          // older protocol: it has to be reopened, not trusted.
+          if (m.state.build && build && m.state.build !== build) {
+            connected.value = false
+            presenterProblem.value = 'vieja'
+            break
+          }
           connected.value = true
+          presenterProblem.value = null
           break
         case 'level':
           level.value = { rms: m.rms, peak: m.peak }
@@ -183,6 +217,8 @@ export const useTransport = () => {
   }
 
   function disconnect() {
+    if (watchdog) clearInterval(watchdog)
+    watchdog = null
     channel?.close()
     channel = null
   }
@@ -293,6 +329,13 @@ export const useTransport = () => {
     if (state.value.phase === 'recording' || state.value.phase === 'paused') return
     notice.value = null
     send('record')
+    // The presentation answers with the first number of the count within a
+    // moment. Silence means nothing is listening: say so rather than nothing.
+    setTimeout(() => {
+      if (countdown.value === null && state.value.phase !== 'recording' && state.value.phase !== 'paused') {
+        notice.value = 'La presentación no respondió a Grabar. Puede estar cerrada, minimizada o tapada por otra ventana: ponla a la vista o ábrela de nuevo desde el panel de grabación.'
+      }
+    }, 2000)
   }
   /** Stop the 3·2·1 before anything is recorded. */
   const cancelCountdown = () => send('cancel-countdown')
@@ -408,7 +451,7 @@ export const useTransport = () => {
   )
 
   return {
-    state, connected, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
+    state, connected, presenterProblem, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
     nextQuote, playing, playingQuote,
     recording, paused, armed, busy, deviceLabel,
     connect, disconnect, openPresenter, showCaptions, follow, cancelCountdown,

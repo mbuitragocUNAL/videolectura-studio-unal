@@ -530,6 +530,7 @@ function report() {
         f: position(),
         viewport: viewport(),
         anchor: ANCHOR,
+        build: useRuntimeConfig().app.buildId,
         running: scroll.running,
         speed: scroll.speed,
         plate: plateVisible.value,

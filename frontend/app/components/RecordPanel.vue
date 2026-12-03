@@ -10,7 +10,7 @@
  */
 const transport = useTransport()
 const mic = useMicrophone()
-const { state, connected, level, dbfs, recording, paused, armed, busy, uploading } = transport
+const { state, connected, presenterProblem, level, dbfs, recording, paused, armed, busy, uploading } = transport
 
 const selectedDevice = computed({
   get: () => state.value.deviceId ?? undefined,
@@ -72,9 +72,17 @@ watch(() => level.value.rms, (v) => {
       </div>
       <template v-if="!connected">
         <UButton block size="sm" color="neutral" variant="solid" icon="i-lucide-external-link" @click="transport.openPresenter()">
-          Abrir presentación
+          {{ presenterProblem ? 'Abrir de nuevo la presentación' : 'Abrir presentación' }}
         </UButton>
-        <p class="text-[12px] text-score-dim mt-2">
+        <p v-if="presenterProblem === 'vieja'" class="flex gap-1.5 text-[12px] text-warning mt-2">
+          <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
+          <span>La presentación abierta es de antes de actualizar el estudio. Ábrela de nuevo para poder grabar.</span>
+        </p>
+        <p v-else-if="presenterProblem === 'callada'" class="flex gap-1.5 text-[12px] text-warning mt-2">
+          <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
+          <span>La presentación dejó de responder: se cerró, o está minimizada o tapada por otra ventana. Ponla a la vista o ábrela de nuevo.</span>
+        </p>
+        <p v-else class="text-[12px] text-score-dim mt-2">
           Es la ventana desde la que lees. Ponla en la pantalla que vas a mirar.
         </p>
       </template>
