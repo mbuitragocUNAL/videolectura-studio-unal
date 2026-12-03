@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es" data-resolution="landscape">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+@font-face { font-family: Plex; src: url(assets/marca/IBMPlexSans-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Plex; src: url(assets/marca/IBMPlexSans-Medium.ttf); font-weight: 500; }
+@font-face { font-family: Plex; src: url(assets/marca/IBMPlexSans-SemiBold.ttf); font-weight: 600; }
+:root { --fondo: #10131A; --tinta: #ECE6D8; --apagado: #8A8F9C; --dorado: #F2B84B;
+  --c0: #5DA9E9; --c1: #F2B84B; --c2: #A78BFA; --c3: #4FC1A6; --c4: #E8706A; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+#root { position: relative; width: 100%; height: 100%; font-family: Plex, sans-serif; color: var(--tinta); }
+#nube { position: absolute; inset: 0; }
+.escena { position: absolute; inset: 0; }
+.sello { position: absolute; left: 80px; top: 64px; display: flex; gap: 28px; align-items: center; }
+.sello img { height: 92px; }
+.espaciado { letter-spacing: 0.32em; font-size: 22px; font-weight: 500; color: var(--apagado); }
+.apagado { color: var(--apagado); font-size: 28px; margin-top: 6px; }
+.kicker { letter-spacing: 0.28em; font-size: 30px; font-weight: 500; color: var(--dorado); }
+.portada { position: absolute; left: 112px; top: 320px; }
+.portada h1 { font-size: 132px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; margin-top: 18px; }
+.barra { display: flex; gap: 8px; margin: 34px 0 30px; }
+.barra i { width: 112px; height: 10px; display: block; }
+.lema { font-size: 40px; color: var(--apagado); max-width: 1500px; }
+.encabezado { position: absolute; left: 80px; top: 70px; }
+.encabezado h2 { font-size: 64px; font-weight: 600; margin-top: 10px; letter-spacing: -0.01em; }
+.reglas { position: absolute; left: 112px; top: 290px; list-style: none; display: grid; gap: 30px; max-width: 1700px; }
+.reglas li { font-size: 42px; display: flex; align-items: center; gap: 30px; opacity: 0; }
+.cod { font-size: 26px; font-weight: 600; color: var(--fondo); padding: 6px 16px; border-radius: 8px; min-width: 92px; text-align: center; flex: none; }
+.punto { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.veredicto { position: absolute; left: 112px; top: 900px; font-size: 38px; color: var(--dorado); opacity: 0; }
+.chips { position: absolute; left: 80px; top: 250px; display: flex; gap: 16px; flex-wrap: wrap; }
+.chip { font-size: 30px; padding: 10px 24px; border: 2px solid #2b323b; border-radius: 999px; background: #161a22; opacity: 0; }
+.terminal { position: absolute; left: 80px; width: 1760px; background: #0a0c10; border: 2px solid #2b323b;
+  border-radius: 18px; padding: 34px 44px 44px; font-family: Menlo, monospace; font-size: 38px; line-height: 1.75; }
+.puntos { display: flex; gap: 12px; margin-bottom: 18px; }
+.puntos i { width: 18px; height: 18px; border-radius: 50%; background: #2b323b; display: block; }
+.tl { opacity: 0; white-space: pre; display: flex; }
+.pr { color: var(--c3); }
+.tx { display: inline-block; overflow: hidden; white-space: pre; vertical-align: bottom; }
+.marco { position: absolute; left: 600px; top: 200px; width: 1244px; height: 700px; overflow: hidden;
+  border-radius: 16px; border: 2px solid #2b323b; background: #0d0f12; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.captura { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.pasos, .teclas, .rotulos { position: absolute; left: 80px; top: 250px; width: 470px; list-style: none; display: grid; gap: 26px; }
+.pasos li { font-size: 32px; display: flex; gap: 20px; align-items: center; }
+.pasos span { width: 50px; height: 50px; border-radius: 50%; background: var(--dorado); color: var(--fondo);
+  display: grid; place-items: center; font-weight: 600; font-size: 26px; flex: none; }
+.teclas li { font-size: 32px; display: flex; gap: 22px; align-items: center; opacity: 0; }
+kbd { font-family: Plex, sans-serif; font-weight: 600; font-size: 28px; min-width: 64px; padding: 8px 16px; text-align: center;
+  border: 2px solid var(--dorado); color: var(--dorado); border-radius: 10px; background: #161a22; flex: none; }
+.nota { position: absolute; left: 80px; top: 780px; width: 470px; font-size: 28px; color: var(--apagado); opacity: 0; }
+.rotulos li { font-size: 30px; padding-left: 22px; border-left: 6px solid var(--c); opacity: 0; line-height: 1.25; }
+.fragmento { position: absolute; left: 602px; top: 202px; width: 1240px; height: 696px; object-fit: cover; border-radius: 14px; z-index: 5; }
+.miniatura { position: absolute; left: 80px; top: 250px; width: 960px; border-radius: 14px; border: 2px solid #2b323b; opacity: 0; }
+.entrega { position: absolute; left: 1100px; top: 260px; width: 740px; display: grid; gap: 26px; }
+.bloque { font-size: 32px; line-height: 1.35; padding: 20px 26px; background: #161a22; border: 2px solid #2b323b; border-radius: 14px; opacity: 0; }
+.cierre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.cierre .barra { justify-content: center; }
+.escudo-grande { height: 130px; margin-bottom: 36px; }
+.repo { font-family: Menlo, monospace; font-size: 50px; margin-top: 26px; }
+.doc { font-family: Menlo, monospace; font-size: 34px; color: var(--apagado); margin-top: 14px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="148.35" data-width="1920" data-height="1080">
+<canvas id="nube" width="1920" height="1080"></canvas>
+<section id="e1" class="clip escena" data-start="0.0" data-duration="10.18" data-track-index="1">
+  <div class="sello"><img src="assets/marca/escudo-unal-blanco.png" alt="">
+    <div><div class="espaciado">VIDEOLECTURA STUDIO · UNAL</div>
+    <div class="apagado">Modelos Estocásticos y Simulación · ME01</div></div></div>
+  <div class="portada">
+    <div class="kicker" id="p1-a">DICIEMBRE DE 2026</div>
+    <h1 id="p1-b">Novedades</h1>
+    <div id="p1-c"><div class="barra"><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i><i style="background:var(--c4)"></i></div></div>
+    <p class="lema" id="p1-d">Lo que cambió a partir de lo que reportaron ustedes y el profesor.</p>
+  </div></section>
+<section id="e2" class="clip escena" data-start="10.18" data-duration="13.47" data-track-index="1"><div class="encabezado"><div class="kicker">ACTUALIZAR</div><h2>Dos órdenes</h2></div><div class="chips"><span class="chip" id="ch2-0">La imagen se reconstruye sola</span><span class="chip" id="ch2-1">Tus tomas quedan como estaban</span></div><div class="terminal" style="top:380px"><div class="puntos"><i></i><i></i><i></i></div><div class="tl" id="t2-0"><span class="pr">$ </span><span class="tx" id="tx2-0">git pull</span></div><div class="tl" id="t2-1"><span class="pr">$ </span><span class="tx" id="tx2-1">./estudio abrir lecturas/tu-lectura</span></div></div></section>
+<section id="e3" class="clip escena" data-start="23.65" data-duration="12.27" data-track-index="1"><div class="encabezado"><div class="kicker">EL TEXTO EN EL VIDEO</div><h2>Más parecido al libro</h2></div><ul class="rotulos"><li id="s3-0" style="--c:var(--c0)">Citas en bloque, como en el libro</li><li id="s3-1" style="--c:var(--c1)">Más pequeñas y sangradas</li><li id="s3-2" style="--c:var(--c2)">Márgenes de 60 a 120 px</li></ul><div class="marco"><img id="c3-0" class="captura" src="assets/capturas/nov-citas-antes.png" alt=""><img id="c3-1" class="captura" src="assets/capturas/nov-citas-despues.png" alt=""></div></section>
+<section id="e4" class="clip escena" data-start="35.92" data-duration="15.15" data-track-index="1"><div class="encabezado"><div class="kicker">EL SONIDO</div><h2>Saturar ya no pasa en silencio</h2></div><ul class="rotulos"><li id="s4-0" style="--c:var(--c0)">53 de 74 tomas saturaban</li><li id="s4-1" style="--c:var(--c1)">El medidor avisa al momento</li><li id="s4-2" style="--c:var(--c2)">La toma queda marcada</li></ul><div class="marco"><img id="c4-0" class="captura" src="assets/capturas/nov-sonido-onda.png" alt=""><img id="c4-1" class="captura" src="assets/capturas/nov-sonido-medidor.png" alt=""></div></section>
+<section id="e5" class="clip escena" data-start="51.07" data-duration="15.94" data-track-index="1"><div class="encabezado"><div class="kicker">GRABAR</div><h2>Una sola ventana</h2></div><ul class="rotulos"><li id="s5-0" style="--c:var(--c0)">Modo lectura, en letra grande</li><li id="s5-1" style="--c:var(--c1)">Avanza con tu voz</li><li id="s5-2" style="--c:var(--c2)">El pie, donde se lee</li><li id="s5-3" style="--c:var(--c3)">Abre donde ibas</li></ul><div class="marco"><img id="c5-0" class="captura" src="assets/capturas/nov-grabar.png" alt=""><img id="c5-1" class="captura" src="assets/capturas/nov-modo-lectura.png" alt=""></div></section>
+<section id="e6" class="clip escena" data-start="67.01" data-duration="17.42" data-track-index="1"><div class="encabezado"><div class="kicker">MONTAR</div><h2>Una línea de tiempo, un reproductor</h2></div><ul class="rotulos"><li id="s6-0" style="--c:var(--c0)">Una sola línea de tiempo</li><li id="s6-1" style="--c:var(--c1)">Sigue de toma en toma</li><li id="s6-2" style="--c:var(--c2)">Revisar: lo que conviene oír</li></ul><div class="marco"><img id="c6-0" class="captura" src="assets/capturas/nov-montar.png" alt=""></div></section>
+<section id="e7" class="clip escena" data-start="84.43" data-duration="21.0" data-track-index="1"><div class="encabezado"><div class="kicker">EDITAR POR PALABRAS</div><h2>La toma, como texto</h2></div><ul class="rotulos"><li id="s7-0" style="--c:var(--c0)">Whisper escucha cada toma</li><li id="s7-1" style="--c:var(--c1)">Clic: ir a esa palabra</li><li id="s7-2" style="--c:var(--c2)">Arrastrar y X: cortar</li><li id="s7-3" style="--c:var(--c3)">«cortar» en lo repetido</li><li id="s7-4" style="--c:var(--c4)">Lo saltado, en rojo</li></ul><div class="marco"><img id="c7-0" class="captura" src="assets/capturas/nov-montar.png" alt=""><img id="c7-1" class="captura" src="assets/capturas/nov-palabras-salta.png" alt=""></div></section>
+<section id="e8" class="clip escena" data-start="105.43" data-duration="16.68" data-track-index="1"><div class="encabezado"><div class="kicker">RENDERIZAR</div><h2>Dice la verdad</h2></div><ul class="rotulos"><li id="s8-0" style="--c:var(--c0)">Avisa si quedó desactualizado</li><li id="s8-1" style="--c:var(--c1)">La barra, en todas las etapas</li><li id="s8-2" style="--c:var(--c2)">El video se ve ahí mismo</li></ul><div class="marco"><img id="c8-0" class="captura" src="assets/capturas/nov-render.png" alt=""><img id="c8-1" class="captura" src="assets/capturas/nov-render-video.png" alt=""></div></section>
+<section id="e9" class="clip escena" data-start="122.11" data-duration="14.91" data-track-index="1"><div class="encabezado"><div class="kicker">ENTREGAR</div><h2>Título, descripción y miniatura</h2></div><ul class="rotulos"><li id="s9-0" style="--c:var(--c0)">El título, para copiar</li><li id="s9-1" style="--c:var(--c1)">Capítulos y créditos</li><li id="s9-2" style="--c:var(--c2)">[corchetes]: lo que sabes tú</li><li id="s9-3" style="--c:var(--c3)">La miniatura</li></ul><div class="marco"><img id="c9-0" class="captura" src="assets/capturas/nov-entregar.png" alt=""><img id="c9-1" class="captura" src="assets/capturas/nov-miniatura.png" alt=""></div></section>
+<section id="e10" class="clip escena" data-start="137.02" data-duration="10.73" data-track-index="1">
+  <div class="cierre">
+    <img src="assets/marca/escudo-unal-blanco.png" class="escudo-grande" alt="">
+    <div class="kicker" id="z10-a">¿ALGO FALLA? AYUDA › REPORTAR UN PROBLEMA</div>
+    <div class="repo" id="z10-b">github.com/mbuitragocUNAL/videolectura-studio-unal</div>
+    <div class="doc" id="z10-c">El registro completo, con el antes y el después, va en el correo</div>
+    <div class="barra"><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i><i style="background:var(--c4)"></i></div>
+    <p class="lema" id="z10-d">Hecho por estudiantes · abierto a quien quiera mejorarlo</p>
+  </div></section>
+<audio id="narracion-1" src="assets/narracion/escena-1.wav" data-start="0.5" data-duration="8.78" data-track-index="3"></audio>
+<audio id="narracion-2" src="assets/narracion/escena-2.wav" data-start="10.68" data-duration="12.07" data-track-index="3"></audio>
+<audio id="narracion-3" src="assets/narracion/escena-3.wav" data-start="24.15" data-duration="10.87" data-track-index="3"></audio>
+<audio id="narracion-4" src="assets/narracion/escena-4.wav" data-start="36.42" data-duration="13.75" data-track-index="3"></audio>
+<audio id="narracion-5" src="assets/narracion/escena-5.wav" data-start="51.57" data-duration="14.54" data-track-index="3"></audio>
+<audio id="narracion-6" src="assets/narracion/escena-6.wav" data-start="67.51" data-duration="16.02" data-track-index="3"></audio>
+<audio id="narracion-7" src="assets/narracion/escena-7.wav" data-start="84.93" data-duration="19.6" data-track-index="3"></audio>
+<audio id="narracion-8" src="assets/narracion/escena-8.wav" data-start="105.93" data-duration="15.28" data-track-index="3"></audio>
+<audio id="narracion-9" src="assets/narracion/escena-9.wav" data-start="122.61" data-duration="13.51" data-track-index="3"></audio>
+<audio id="narracion-10" src="assets/narracion/escena-10.wav" data-start="137.52" data-duration="9.33" data-track-index="3"></audio>
+<audio id="musica" src="assets/musica/bossa-antigua.mp3" data-start="0" data-duration="148.35" data-volume="0.55" data-fade-in="1.5" data-fade-out="3" loop data-track-index="4"></audio>
+</div>
+<script>
+(function () {
+  const c = document.getElementById("nube").getContext("2d");
+  let s = 22;
+  const r = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const g = () => (r() + r() + r() - 1.5) / 1.5;
+  const centros = [[0.12, 0.2, 0.16], [0.86, 0.75, 0.18], [0.5, 1.0, 0.12]];
+  const colores = ["#5DA9E9", "#F2B84B", "#A78BFA", "#4FC1A6", "#E8706A"];
+  for (let i = 0; i < 520; i++) {
+    const [cx, cy, sp] = centros[i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2];
+    const x = (cx + g() * sp) * 1920, y = (cy + g() * sp * 1.6) * 1080;
+    c.globalAlpha = 0.12 + r() * 0.3;
+    c.fillStyle = colores[Math.floor(r() * 5)];
+    c.beginPath(); c.arc(x, y, 1.2 + r() * 2.2, 0, Math.PI * 2); c.fill();
+  }
+})();
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#e1", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 0.0);
+tl.to("#e1", {opacity: 0, duration: 0.35, ease: "power2.in"}, 9.83);
+tl.fromTo("#p1-a", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 0.15);
+tl.fromTo("#p1-b", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 0.37);
+tl.fromTo("#p1-c", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 0.59);
+tl.fromTo("#p1-d", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 0.81);
+tl.fromTo("#e2", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 10.18);
+tl.to("#e2", {opacity: 0, duration: 0.35, ease: "power2.in"}, 23.3);
+tl.fromTo("#ch2-0", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 18.47);
+tl.fromTo("#ch2-1", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 20.77);
+tl.set("#t2-0", {opacity: 1}, 14.45);
+tl.fromTo("#tx2-0", {width: "0ch"}, {width: "9ch", duration: 0.32, ease: "steps(9)"}, 14.45);
+tl.set("#t2-1", {opacity: 1}, 16.36);
+tl.fromTo("#tx2-1", {width: "0ch"}, {width: "36ch", duration: 1.26, ease: "steps(36)"}, 16.36);
+tl.fromTo("#e3", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 23.65);
+tl.to("#e3", {opacity: 0, duration: 0.35, ease: "power2.in"}, 35.57);
+tl.set("#c3-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 23.65);
+tl.to("#c3-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 24.25);
+tl.set("#c3-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 23.65);
+tl.set("#c3-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667}, 28.16);
+tl.to("#c3-1", {opacity: 1, duration: 0.45}, 28.16);
+tl.fromTo("#s3-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 27.17);
+tl.fromTo("#s3-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 28.61);
+tl.fromTo("#s3-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 32.09);
+tl.fromTo("#e4", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 35.92);
+tl.to("#e4", {opacity: 0, duration: 0.35, ease: "power2.in"}, 50.72);
+tl.set("#c4-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 35.92);
+tl.to("#c4-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 36.52);
+tl.set("#c4-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 35.92);
+tl.set("#c4-1", {x: -626.0, y: -352.0, scale: 1.3}, 43.38);
+tl.to("#c4-1", {opacity: 1, duration: 0.45}, 43.38);
+tl.fromTo("#s4-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 38.42);
+tl.fromTo("#s4-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 44.33);
+tl.fromTo("#s4-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 47.79);
+tl.fromTo("#e5", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 51.07);
+tl.to("#e5", {opacity: 0, duration: 0.35, ease: "power2.in"}, 66.66);
+tl.set("#c5-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 51.07);
+tl.to("#c5-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 51.67);
+tl.set("#c5-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 51.07);
+tl.set("#c5-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667}, 53.86);
+tl.to("#c5-1", {opacity: 1, duration: 0.45}, 53.86);
+tl.to("#c5-1", {x: -338.0, y: -120.0, scale: 1.0, duration: 1.1, ease: "power2.inOut"}, 59.01);
+tl.fromTo("#s5-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 54.31);
+tl.fromTo("#s5-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 56.96);
+tl.fromTo("#s5-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 59.01);
+tl.fromTo("#s5-3", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 63.3);
+tl.fromTo("#e6", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 67.01);
+tl.to("#e6", {opacity: 0, duration: 0.35, ease: "power2.in"}, 84.08);
+tl.set("#c6-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 67.01);
+tl.to("#c6-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 67.61);
+tl.to("#c6-0", {x: -338.0, y: 150.0, scale: 1.0, duration: 1.1, ease: "power2.inOut"}, 69.22);
+tl.to("#c6-0", {x: -1853.0, y: -145.0, scale: 1.5, duration: 1.1, ease: "power2.inOut"}, 76.33);
+tl.fromTo("#s6-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 69.22);
+tl.fromTo("#s6-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 72.17);
+tl.fromTo("#s6-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 76.33);
+tl.fromTo("#e7", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 84.43);
+tl.to("#e7", {opacity: 0, duration: 0.35, ease: "power2.in"}, 105.08);
+tl.set("#c7-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 84.43);
+tl.to("#c7-0", {x: -178.0, y: -30.0, scale: 1.0, duration: 1.1, ease: "power2.inOut"}, 85.03);
+tl.to("#c7-0", {x: -109.0, y: -262.0, scale: 1.7, duration: 1.1, ease: "power2.inOut"}, 97.15);
+tl.set("#c7-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 84.43);
+tl.set("#c7-1", {x: -247.0, y: -50.4, scale: 1.1}, 101.36);
+tl.to("#c7-1", {opacity: 1, duration: 0.45}, 101.36);
+tl.fromTo("#s7-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 87.07);
+tl.fromTo("#s7-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 90.49);
+tl.fromTo("#s7-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 93.22);
+tl.fromTo("#s7-3", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 97.15);
+tl.fromTo("#s7-4", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 101.81);
+tl.fromTo("#e8", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 105.43);
+tl.to("#e8", {opacity: 0, duration: 0.35, ease: "power2.in"}, 121.76);
+tl.set("#c8-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 105.43);
+tl.to("#c8-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 106.03);
+tl.to("#c8-0", {x: -1688.0, y: -112.0, scale: 1.4, duration: 1.1, ease: "power2.inOut"}, 112.66);
+tl.set("#c8-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 105.43);
+tl.set("#c8-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667}, 116.45);
+tl.to("#c8-1", {opacity: 1, duration: 0.45}, 116.45);
+tl.fromTo("#s8-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 112.66);
+tl.fromTo("#s8-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 114.43);
+tl.fromTo("#s8-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 116.9);
+tl.fromTo("#e9", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 122.11);
+tl.to("#e9", {opacity: 0, duration: 0.35, ease: "power2.in"}, 136.67);
+tl.set("#c9-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 1}, 122.11);
+tl.to("#c9-0", {x: 0.0, y: 0.1, scale: 0.6479166666666667, duration: 1.1, ease: "power2.inOut"}, 122.71);
+tl.to("#c9-0", {x: -18.0, y: -210.0, scale: 1.0, duration: 1.1, ease: "power2.inOut"}, 127.66);
+tl.set("#c9-1", {x: 0.0, y: 0.1, scale: 0.6479166666666667, opacity: 0}, 122.11);
+tl.set("#c9-1", {x: -2138.0, y: -994.0, scale: 1.6}, 133.35);
+tl.to("#c9-1", {opacity: 1, duration: 0.45}, 133.35);
+tl.fromTo("#s9-0", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 124.85);
+tl.fromTo("#s9-1", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 127.66);
+tl.fromTo("#s9-2", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 131.79);
+tl.fromTo("#s9-3", {opacity: 0, y: 0}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 133.8);
+tl.fromTo("#e10", {opacity: 0}, {opacity: 1, duration: 0.45, ease: "power2.out"}, 137.02);
+tl.to("#e10", {opacity: 0, duration: 0.35, ease: "power2.in"}, 147.4);
+tl.fromTo("#z10-a", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 137.32);
+tl.fromTo("#z10-b", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 137.82);
+tl.fromTo("#z10-c", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 138.32);
+tl.fromTo("#z10-d", {opacity: 0, y: 18}, {opacity: 1, y: 0, duration: 0.5, ease: "power3.out"}, 138.82);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+tl.seek(0);
+</script>
+</body>
+</html>

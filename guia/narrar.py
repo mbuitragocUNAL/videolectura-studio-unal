@@ -53,7 +53,8 @@ DESCRIPCION = ("Voz de narrador joven y cercano, español latinoamericano neutro
 def escenas() -> list[str]:
     texto = (CARPETA / "guion.md").read_text(encoding="utf-8")
     out = []
-    for m in re.finditer(r"\*\*Narración:\*\*(.*?)(?=\n\*\*Imagen:\*\*)", texto, re.S):
+    # «**Narración:**» en los guiones de la guía, «**Narración.**» en los nuevos.
+    for m in re.finditer(r"\*\*Narración[:.]\*\*(.*?)(?=\n\*\*Imagen[:.]\*\*)", texto, re.S):
         out.append(re.sub(r"\s+", " ", m.group(1)).strip().replace("«", "").replace("»", ""))
     return out
 

@@ -94,13 +94,13 @@ class Video:
         return f"assets/{ruta}"
 
     # ---- escenas -------------------------------------------------------------
-    def portada(self, k: int, titulo: str, lema: str) -> None:
+    def portada(self, k: int, titulo: str, lema: str, kicker: str = "") -> None:
         self._escena(k, f'''
   <div class="sello"><img src="{self._usar("marca/escudo-unal-blanco.png")}" alt="">
     <div><div class="espaciado">VIDEOLECTURA STUDIO · UNAL</div>
     <div class="apagado">Modelos Estocásticos y Simulación · ME01</div></div></div>
   <div class="portada">
-    <div class="kicker" id="p{k}-a">PASO {self.paso} DE 6</div>
+    <div class="kicker" id="p{k}-a">{kicker or f"PASO {self.paso} DE 6"}</div>
     <h1 id="p{k}-b">{titulo}</h1>
     <div id="p{k}-c">{self._barra()}</div>
     <p class="lema" id="p{k}-d">{lema}</p>

@@ -1,0 +1,34 @@
+Videolectura Studio UNAL · Novedades de diciembre de 2026
+
+Universidad Nacional de Colombia · Modelos Estocásticos y Simulación · ME01
+
+Lo que cambió en el estudio el 2 y el 3 de diciembre, a partir de lo que reportaron el profesor y los compañeros. El texto del video se parece más al libro, el medidor avisa cuando el micrófono satura, se graba en una sola ventana con un modo lectura que avanza con la voz, Montar deja editar cada toma por sus palabras, y Renderizar avisa cuando el video quedó desactualizado y prepara la entrega.
+
+Para actualizar, en la carpeta del estudio: git pull y ./estudio abrir lecturas/tu-lectura
+
+CAPÍTULOS
+0:00 Novedades
+0:10 Actualizar
+0:23 El texto en el video
+0:35 El sonido
+0:51 Grabar
+1:07 Montar
+1:24 Editar por palabras
+1:45 Renderizar
+2:02 Entregar
+2:17 Cierre
+
+El repositorio: https://github.com/mbuitragocUNAL/videolectura-studio-unal
+La guía general (2:37): https://youtu.be/NcUtmzC_DAw
+
+Videolectura Studio es libre y está abierto a quien quiera mejorarlo: ideas, problemas y código en https://github.com/mbuitragocUNAL/videolectura-studio-unal/blob/main/CONTRIBUTING.md
+No es una herramienta oficial de la Universidad Nacional de Colombia.
+
+CRÉDITOS
+Narración con voz sintética de ElevenLabs (https://elevenlabs.io).
+Video hecho con HyperFrames (https://github.com/heygen-com/hyperframes).
+
+MÚSICA
+"Bossa Antigua" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/

@@ -44,6 +44,11 @@ guia/pasos/*/video/assets/
 guia/pasos/*/video/renders/
 guia/pasos/*/video/.hyperframes/
 guia/pasos/*/*.mp4
+guia/novedades/video/assets/
+guia/novedades/video/renders/
+guia/novedades/video/.hyperframes/
+guia/novedades/*.mp4
+guia/novedades/render.log
 guia/**/.thumbnails/
 guia/**/.waveform-cache/
 .taste-skill/
