@@ -38,6 +38,8 @@ func main() {
 	flag.StringVar(&cfg.VocesDir, "voces", envOr("STUDIO_VOCES_DIR", "voces"), "directory for designed voices, local voices and the ElevenLabs key")
 	pausa := flag.Float64("pausa", project.DefaultPauses.MaxPause,
 		"seconds a pause inside a take may last before the render shortens it; 0 leaves takes untouched")
+	miniatura := flag.String("miniatura", envOr("STUDIO_MINIATURA", "preparar/miniatura.py"),
+		"path to preparar/miniatura.py, which draws the YouTube thumbnail; empty for none")
 	alinear := flag.String("alinear", envOr("STUDIO_ALINEAR", "preparar/alinear.py"),
 		"path to preparar/alinear.py, which transcribes takes to time the figures; empty to estimate instead")
 	flag.Parse()
@@ -47,6 +49,9 @@ func main() {
 	}
 	if *alinear != "" {
 		cfg.Aligner = []string{cfg.Python, *alinear}
+	}
+	if *miniatura != "" {
+		cfg.Thumbnail = []string{cfg.Python, *miniatura}
 	}
 
 	server, err := api.NewHub(cfg)

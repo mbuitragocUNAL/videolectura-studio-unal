@@ -26,6 +26,8 @@
   --color-score-tail:  oklch(60.9% 0.016 255);   /* the tail of a quote, nobody's take */
   --color-score-block: oklch(25.4% 0.008 255);   /* a take on the timeline */
   --color-score-block-edge: oklch(31.4% 0.01 255);
+  --color-score-track: #0d0f12;                 /* the ground under a waveform */
+  --color-score-wave:  #46525f;                 /* the waveform itself */
   --color-score-rule:  rgba(255, 255, 255, .018);  /* the ruled-paper grid */
 
   --color-voice-socrates:  #ff9f45;
@@ -98,6 +100,8 @@ html.light {
   --color-score-tail:  oklch(53.8% 0.018 255);
   --color-score-block: oklch(92.9% 0.007 255);
   --color-score-block-edge: oklch(84.5% 0.012 255);
+  --color-score-track: #ffffff;
+  --color-score-wave:  oklch(66% 0.025 255);
   --color-score-rule:  rgba(11, 13, 16, .035);
 
   --ui-bg: var(--color-score-bg);

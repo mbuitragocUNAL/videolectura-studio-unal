@@ -58,7 +58,7 @@ export interface Reading {
   secciones: Section[]
   lamina: { linea: number; f: number; figura?: string } | null
   /** Written by preparar/lector.py; absent in lectura 07's marcas.json. */
-  lectura?: { numero: number; titulo: string; video: string }
+  lectura?: { numero: number; titulo: string; video: string; libro?: string; paginas?: string }
   /** Every figure the text names, and each mention of it (lector.py). */
   figuras?: { id: string; nombre: string; pie: string }[]
   eventos?: { figura: string; modo: 'pie' | 'breve'; n: number; f: number }[]

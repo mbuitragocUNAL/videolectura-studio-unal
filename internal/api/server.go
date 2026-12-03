@@ -11,10 +11,10 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"studio/internal/project"
@@ -36,6 +36,9 @@ type Config struct {
 	Aligner []string
 	// MusicDir holds the background tracks a reading may name.
 	MusicDir string
+	// Thumbnail is the command that draws the YouTube thumbnail
+	// (preparar/miniatura.py behind its interpreter); empty for none.
+	Thumbnail []string
 	// Pauses is how much silence the render leaves at each end of a take
 	// and inside it; the zero value leaves takes as recorded.
 	Pauses project.PauseRules
@@ -51,6 +54,12 @@ type Server struct {
 	typeset *project.Typeset
 	store   *project.Store
 	runner  *render.Runner
+	// alignMu keeps Whisper to one take at a time, whether Montar or the
+	// render asked for it.
+	alignMu sync.Mutex
+	// levels caches each take's loudness, by file and modification time:
+	// measuring it reads the whole take, and the estimate asks often.
+	levels sync.Map
 }
 
 // New loads the reading and session and returns a ready server.
@@ -148,6 +157,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PATCH /api/takes/{id}", s.patchTake)
 	mux.HandleFunc("DELETE /api/takes/{id}", s.deleteTake)
 	mux.HandleFunc("GET /api/takes/{id}/media", s.getTakeMedia)
+	mux.HandleFunc("POST /api/takes/{id}/transcribe", s.postTranscribe)
+	mux.HandleFunc("GET /api/transcripts", s.getTranscripts)
 
 	mux.HandleFunc("POST /api/renders", s.postRender)
 	mux.HandleFunc("GET /api/renders", s.listRenders)
@@ -155,6 +166,12 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/renders/{id}/events", s.renderEvents)
 	mux.HandleFunc("GET /api/renders/{id}/output", s.getRenderOutput)
 	mux.HandleFunc("GET /api/video", s.getLastVideo)
+	mux.HandleFunc("GET /api/render/estimado", s.getEstimate)
+	mux.HandleFunc("GET /api/miniatura", s.getThumbnail)
+	mux.HandleFunc("POST /api/miniatura", s.postThumbnail)
+	mux.HandleFunc("GET /api/miniatura.png", s.getThumbnailFile)
+	mux.HandleFunc("GET /api/entrega/descripcion", s.getDescription)
+	mux.HandleFunc("PUT /api/entrega/descripcion", s.putDescription)
 	mux.HandleFunc("GET /api/video/final.mp4", s.getLastVideoFile)
 
 	// The reading's own assets: page images and the synthesised quotes.
@@ -543,14 +560,32 @@ func (s *Server) postRender(w http.ResponseWriter, r *http.Request) {
 	window := strip.Width * 9 / 16
 	paragraphs := s.reading.Paragraphs()
 
-	plan.Prepare = func(step func(string)) ([]render.TakePlan, error) {
+	// What this video is made of, recorded beside it when it is done, so
+	// Renderizar can tell when the takes have moved on from it, and where
+	// each paragraph really starts in it, measured on the encoded pieces.
+	inputs, prepared := s.renderInputs(takes)
+	var (
+		planned []render.TakePlan
+		firstOf []int
+	)
+	plan.Done = func() error {
+		if err := s.writeRecord(inputs, prepared, takes, planned, firstOf, plan.WorkDir); err != nil {
+			log.Printf("studio: no pude guardar final.json: %v", err)
+		}
+		return nil
+	}
+
+	plan.Prepare = func(step func(string), done func(float64)) ([]render.TakePlan, error) {
 		if s.cfg.Pauses.MaxPause > 0 || s.cfg.Pauses.Head > 0 {
 			step("ajustando las pausas")
-			takes = s.tightenPauses(takes)
+			takes = s.tightenPauses(takes, func(f float64) { done(f * 0.15) })
 		}
-		s.alignTakes(takes, paragraphs, step)
+		s.alignTakes(takes, paragraphs, step, func(f float64) { done(0.15 + f*0.7) })
 		step("dibujando las páginas")
-		return s.figurePlan(takes, strip, plan.WorkDir, window, paragraphs)
+		done(0.85)
+		var err error
+		planned, firstOf, err = s.figurePlan(takes, strip, plan.WorkDir, window, paragraphs)
+		return planned, err
 	}
 
 	job, err := s.runner.Start(plan)
@@ -587,8 +622,11 @@ Lineamiento 3.2.3 for every figure or lámina the author names:
 Takes are paragraphs, so a figure goes after the paragraph whose sentence names
 it. Lectura 07 has no events, only its single plate, and keeps its old flow.
 */
+//
+// firstOf is, for each take, the index of its first piece in the plan: the
+// render's pieces are where the finished video's clock really comes from.
 func (s *Server) figurePlan(takes []project.Take, strip *render.Strip, workDir string,
-	window int, paragraphs []project.Paragraph) ([]render.TakePlan, error) {
+	window int, paragraphs []project.Paragraph) (out []render.TakePlan, firstOf []int, err error) {
 
 	figure := func(id string, caption bool) string {
 		if id == "" {
@@ -661,9 +699,9 @@ func (s *Server) figurePlan(takes []project.Take, strip *render.Strip, workDir s
 		}
 	}
 
-	var out []render.TakePlan
 	afterFigure := false
 	for ti, t := range takes {
+		firstOf = append(firstOf, len(out))
 		// A take is one still, or, when its paragraph moves from one fixed
 		// figure to another, a still per figure, each with the rest of the
 		// sound cut away. Splitting by cuts keeps the audio sample-exact.
@@ -677,7 +715,7 @@ func (s *Server) figurePlan(takes []project.Take, strip *render.Strip, workDir s
 					textFrom, textTo, paragraphs, afterFigure, figure, recorded, hold)
 			}
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 
@@ -757,14 +795,14 @@ func (s *Server) figurePlan(takes []project.Take, strip *render.Strip, workDir s
 			}
 		}
 	}
-	return out, nil
+	return out, firstOf, nil
 }
 
 // tightenPauses adds to each take the cuts that trim its ends and shorten its
 // long pauses (project.PauseCuts). They live only in this render: the take
 // keeps the cuts the reader made, and the console still shows those alone.
 // A quote plays over a silence in the take, so that silence is never cut.
-func (s *Server) tightenPauses(takes []project.Take) []project.Take {
+func (s *Server) tightenPauses(takes []project.Take, done func(float64)) []project.Take {
 	clip := map[string]float64{}
 	for _, q := range s.reading.Quotes {
 		clip[q.ID] = q.Duration
@@ -772,7 +810,10 @@ func (s *Server) tightenPauses(takes []project.Take) []project.Take {
 	out := make([]project.Take, len(takes))
 	for i, t := range takes {
 		out[i] = t
-		db, err := render.SpeechLevels(filepath.Join(s.cfg.DataDir, "takes", t.File))
+		if done != nil {
+			done(float64(i) / float64(max(len(takes), 1)))
+		}
+		db, err := s.speechLevels(filepath.Join(s.cfg.DataDir, "takes", t.File))
 		if err != nil {
 			log.Printf("studio: pauses of take %d: %v", t.ID, err)
 			continue
@@ -785,6 +826,25 @@ func (s *Server) tightenPauses(takes []project.Take) []project.Take {
 		out[i].Cuts = project.MergeCuts(append(append([]project.Cut(nil), t.Cuts...), auto...))
 	}
 	return out
+}
+
+// speechLevels is render.SpeechLevels, remembered per file and modification
+// time: a take on disk never changes, and reading one is a full decode.
+func (s *Server) speechLevels(path string) ([]float64, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	key := fmt.Sprintf("%s@%d@%d", path, info.ModTime().UnixNano(), info.Size())
+	if v, ok := s.levels.Load(key); ok {
+		return v.([]float64), nil
+	}
+	db, err := render.SpeechLevels(path)
+	if err != nil {
+		return nil, err
+	}
+	s.levels.Store(key, db)
+	return db, nil
 }
 
 func (s *Server) listRenders(w http.ResponseWriter, r *http.Request) {
@@ -854,19 +914,6 @@ func (s *Server) getRenderOutput(w http.ResponseWriter, r *http.Request) {
 // getLastVideo says whether this reading already has a rendered video on disk.
 // Render jobs live in memory and are gone after a restart; the file is not, and
 // the render step should still show it and offer it for download.
-func (s *Server) getLastVideo(w http.ResponseWriter, r *http.Request) {
-	path := filepath.Join(s.cfg.DataDir, "output", "final.mp4")
-	info, err := os.Stat(path)
-	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"existe": false})
-		return
-	}
-	duration, _ := render.ProbeDuration(path)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"existe": true, "modificado": info.ModTime(), "bytes": info.Size(), "duracion": duration,
-	})
-}
-
 func (s *Server) getLastVideoFile(w http.ResponseWriter, r *http.Request) {
 	path := filepath.Join(s.cfg.DataDir, "output", "final.mp4")
 	if _, err := os.Stat(path); err != nil {
@@ -1068,6 +1115,13 @@ func (s *Server) alignmentPath(t project.Take) string {
 
 // alignment is the take's transcript, if there is one newer than the take.
 func (s *Server) alignment(t project.Take) (project.Alignment, bool) {
+	a, ok := s.heardAlignment(t)
+	return a, ok && len(a.Words) > 0
+}
+
+// heardAlignment is the take's transcript even when Whisper made out no words
+// in it: the take has been heard, and hearing it again would give the same.
+func (s *Server) heardAlignment(t project.Take) (project.Alignment, bool) {
 	var a project.Alignment
 	path := s.alignmentPath(t)
 	info, err := os.Stat(path)
@@ -1079,7 +1133,7 @@ func (s *Server) alignment(t project.Take) (project.Alignment, bool) {
 		return a, false
 	}
 	b, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(b, &a) != nil || len(a.Words) == 0 {
+	if err != nil || json.Unmarshal(b, &a) != nil {
 		return a, false
 	}
 	return a, true
@@ -1090,7 +1144,7 @@ func (s *Server) alignment(t project.Take) (project.Alignment, bool) {
 // an estimate. Each take is done once; a failure is logged and that take
 // falls back to the estimate, because a render with figures a second off
 // beats no render at all.
-func (s *Server) alignTakes(takes []project.Take, paragraphs []project.Paragraph, step func(string)) {
+func (s *Server) alignTakes(takes []project.Take, paragraphs []project.Paragraph, step func(string), done func(float64)) {
 	if len(s.cfg.Aligner) == 0 {
 		return
 	}
@@ -1119,19 +1173,15 @@ func (s *Server) alignTakes(takes []project.Take, paragraphs []project.Paragraph
 		if len(said) == 0 || t.KeptDuration() < 2 {
 			continue
 		}
-		if _, ok := s.alignment(t); !ok {
+		// A take Whisper made out nothing in would give nothing again.
+		if _, ok := s.heardAlignment(t); !ok {
 			todo = append(todo, job{t, said})
 		}
 	}
 	for i, j := range todo {
 		step(fmt.Sprintf("escuchando la toma %d (%d de %d)", j.take.ID, i+1, len(todo)))
-		argv := append(append([]string(nil), s.cfg.Aligner...),
-			filepath.Join(s.cfg.DataDir, "takes", j.take.File), s.alignmentPath(j.take),
-			"--texto", string(j.said))
-		cmd := exec.Command(argv[0], argv[1:]...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("studio: no pude transcribir la toma %d: %v: %s", j.take.ID, err,
-				strings.TrimSpace(string(out)))
-		}
+		done(float64(i) / float64(len(todo)))
+		// A failure is logged inside and the take falls back to the estimate.
+		_ = s.transcribe(j.take, j.said)
 	}
 }

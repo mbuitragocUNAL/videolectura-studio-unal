@@ -24,18 +24,20 @@ const scope = computed<Scope>({
 /** Where the last render stands, for the third step's line. */
 interface RenderJob { state: 'queued' | 'running' | 'done' | 'failed'; progress: number; duration?: number }
 const lastRender = ref<RenderJob | null>(null)
+/** The video on disk, and whether it is still what the takes would make. */
+const lastVideo = ref<{ existe: boolean; duracion?: number; actual?: boolean } | null>(null)
 async function loadRender() {
   try {
     const jobs = await $fetch<RenderJob[]>('/api/renders')
     lastRender.value = jobs[0] ?? null   // the server lists the newest first
-    if (!lastRender.value) {
-      // Jobs do not survive a restart; a video already on disk still counts.
-      const v = await $fetch<{ existe: boolean; duracion?: number }>('/api/video')
-      if (v.existe) lastRender.value = { state: 'done', progress: 1, duration: v.duracion }
-    }
+    // Jobs do not survive a restart; a video already on disk still counts.
+    lastVideo.value = await $fetch('/api/video')
   } catch { /* no renders yet, or no reading: the step just says so */ }
 }
 watch(() => route.query.scope, () => void loadRender())
+// A cut in Montar can leave the video behind: the step says so.
+watchDebounced(() => JSON.stringify(studio.takes.value.map(t => [t.id, t.cuts, t.cues, t.elegida])),
+  () => void loadRender(), { debounce: 1500 })
 
 /** Grabar → Montar → Renderizar: what each step is for, and where it stands. */
 const steps = computed(() => {
@@ -43,6 +45,8 @@ const steps = computed(() => {
   const recordable = P.filter(p => !studio.quoteTails.value.has(p.index))
   const recorded = recordable.filter(p => studio.takeOfParagraph(p.index)).length
   const r = lastRender.value
+  const v = lastVideo.value
+  const running = r?.state === 'queued' || r?.state === 'running'
   return [
     {
       value: 'lectura', label: 'Grabar', icon: 'i-lucide-mic',
@@ -56,21 +60,15 @@ const steps = computed(() => {
     },
     {
       value: 'render', label: 'Renderizar', icon: 'i-lucide-clapperboard',
-      detail: !r ? 'el video final, 1080p'
-        : r.state === 'done' ? `listo · ${clock(r.duration ?? 0)}`
-          : r.state === 'failed' ? 'falló: vuelve a intentarlo'
-            : `renderizando · ${Math.round((r.progress ?? 0) * 100)} %`,
-      done: r?.state === 'done',
+      detail: running ? `renderizando · ${Math.round((r!.progress ?? 0) * 100)} %`
+        : r?.state === 'failed' ? 'falló: vuelve a intentarlo'
+          : v?.existe && v.actual === false ? `desactualizado · ${clock(v.duracion ?? 0)}`
+            : v?.existe ? `listo · ${clock(v.duracion ?? 0)}`
+              : 'el video final, 1080p',
+      done: !running && !!v?.existe && v.actual !== false,
     },
   ]
 })
-
-/** Clicking a take on the score is a request to edit it, not to seek. */
-const montageTake = useState<number | null>('montage-take', () => null)
-function editTake(id: number) {
-  montageTake.value = id
-  scope.value = 'montaje'
-}
 
 const now = ref(Date.now())
 
@@ -116,9 +114,6 @@ const firstWords = computed(() => {
   const text = studio.paragraphs.value[transport.paragraph.value]?.text ?? ''
   return text.split(/\s+/).slice(0, 8).join(' ')
 })
-
-/** How long the montage runs, which the score is laid out against. */
-const projected = computed(() => keptSeconds.value)
 
 /**
  * The quote that N will sound: the one in the paragraph being recorded, not a
@@ -225,8 +220,11 @@ function onKey(e: KeyboardEvent) {
     <header class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-b border-score-grid bg-score-bg z-20">
       <UButton to="/lecturas" variant="ghost" size="xs" icon="i-lucide-library" aria-label="Lecturas" title="Lecturas: cambiar, preparar o crear una" />
       <h1 class="text-[16px] font-semibold shrink-0" :title="reading?.lectura?.video">
-        {{ (reading?.lectura?.video ?? '').split(' Lectura')[0] || 'ME01' }} · Lectura
-        <span class="text-signal tabular">{{ String(reading?.lectura?.numero ?? 7).padStart(2, '0') }}</span>
+        <template v-if="reading">
+          {{ (reading.lectura?.video ?? '').split(' Lectura')[0] || 'ME01' }} · Lectura
+          <span class="text-signal tabular">{{ String(reading.lectura?.numero ?? '··').padStart(2, '0') }}</span>
+        </template>
+        <span v-else class="text-score-faint">Cargando…</span>
       </h1>
 
       <StepFlow :steps="steps" :current="scope" @select="v => (scope = v as Scope)" />
@@ -303,18 +301,10 @@ function onKey(e: KeyboardEvent) {
       @update:open="notice = null"
     />
 
-    <!-- Grabar shows the paragraph as the video will; the tracks only help
-         once there is something to cut (Montar). -->
+    <!-- Grabar shows the paragraph as the video will. Montar has its own
+         timeline, the montage strip (MontageScope). -->
     <section v-if="scope === 'lectura'" class="px-5 pt-4">
       <VideoPreview :paragraph="transport.paragraph.value" />
-    </section>
-    <section v-else-if="scope === 'montaje'" class="px-5 pt-4">
-      <ScoreSystem
-        :head="state.f"
-        :seconds="projected"
-        @seek="(f: number) => goToParagraph(Math.max(0, studio.paragraphs.value.findIndex(p => p.fEnd > f)))"
-        @pick="editTake"
-      />
     </section>
 
     <!-- The rail is the recording console: a microphone, the cue you are about
@@ -330,7 +320,7 @@ function onKey(e: KeyboardEvent) {
         @select="goToParagraph"
         @record="recordParagraph"
       />
-      <MontageScope v-else-if="scope === 'montaje'" />
+      <MontageScope v-else-if="scope === 'montaje'" @record="i => { goToParagraph(i); scope = 'lectura' }" />
       <RenderScope v-else />
 
       <aside v-if="scope === 'lectura'" class="flex flex-col gap-3 min-w-0 overflow-auto">

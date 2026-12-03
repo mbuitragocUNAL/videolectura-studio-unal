@@ -63,7 +63,7 @@ export function removedBy(cuts: Cut[]): number {
   return mergeCuts(cuts).reduce((s, c) => s + (c.to - c.from), 0)
 }
 
-export function useTakeEditor(take: Ref<Take | null>) {
+export function useTakeEditor(take: Ref<Take | null>, heard?: Ref<Proposal[]>) {
   const studio = useStudio()
   const duration = computed(() => Math.max(take.value?.duration ?? 0, 0.001))
   const cuts = computed(() => take.value?.cuts ?? [])
@@ -191,7 +191,9 @@ export function useTakeEditor(take: Ref<Take | null>) {
     const applied = mergeCuts(cuts.value)
     const already = (p: Proposal) =>
       applied.some(c => p.from >= c.from - 0.05 && p.to <= c.to + 0.05)
-    return [...retakes.value, ...silences.value]
+    // A restart Whisper heard and a jump back in the trace are often the same
+    // stumble seen twice; merged, it is offered once.
+    return [...mergeProposals([...retakes.value, ...(heard?.value ?? [])]), ...silences.value]
       .filter(p => !already(p))
       .sort((a, b) => a.from - b.from)
   })

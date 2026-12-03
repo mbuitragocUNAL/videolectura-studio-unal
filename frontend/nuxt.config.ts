@@ -22,7 +22,13 @@ export default defineNuxtConfig({
 
   // There is no server and there may be no internet: the icons must live in the
   // client bundle, not be fetched from Iconify at runtime.
+  //
+  // Drawn as inline SVG, not as CSS classes. In CSS mode an icon whose name
+  // changes while its drawing is still loading (the section list's − turning
+  // into ▶) files the old drawing under the new name, and from then on every
+  // play button in the studio showed a dash.
   icon: {
+    mode: 'svg',
     serverBundle: false,
     clientBundle: { scan: true, includeCustomCollections: true },
   },

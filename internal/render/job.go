@@ -39,8 +39,12 @@ type Plan struct {
 	WorkDir string // where the intermediate pieces go
 	// Prepare, when set, builds Takes inside the job, so slow work before the
 	// encode (transcribing takes) shows as progress instead of holding up the
-	// request that started the render. step names what it is doing.
-	Prepare func(step func(string)) ([]TakePlan, error)
+	// request that started the render. step names what it is doing, and done
+	// says how far through the preparation it is, from 0 to 1.
+	Prepare func(step func(string), done func(float64)) ([]TakePlan, error)
+	// Done, when set, runs once the video is written, before the job reports
+	// it finished: the server records what went into it there.
+	Done func() error
 	// Loudness is the level every take is brought to, in LUFS. Takes recorded
 	// on different days come in at different gains; without this the video
 	// jumps in volume between them. Zero leaves each take as recorded.
@@ -219,6 +223,25 @@ func (r *Runner) Start(plan Plan) (*Job, error) {
 	return job, nil
 }
 
+// How the bar is shared between the stages of a render. The preparation
+// (pauses, Whisper, drawing the pages) used to run at 0 %, which on a first
+// render is minutes of a bar that looks stuck.
+const (
+	shareReady  = 0.25 // preparation done
+	shareLevels = 0.30 // loudness measured
+	sharePieces = 0.93 // every take encoded
+	shareJoined = 0.97 // joined; the music takes the rest
+)
+
+// advance moves the bar forward, never back.
+func (j *Job) advance(to float64) {
+	j.update(func(s *Status) {
+		if to > s.Progress {
+			s.Progress = min(to, 1)
+		}
+	})
+}
+
 func (r *Runner) run(job *Job, plan Plan) error {
 	if err := os.MkdirAll(plan.WorkDir, 0o755); err != nil {
 		return err
@@ -227,6 +250,8 @@ func (r *Runner) run(job *Job, plan Plan) error {
 	if plan.Prepare != nil {
 		takes, err := plan.Prepare(func(step string) {
 			job.update(func(j *Status) { j.Step = step })
+		}, func(done float64) {
+			job.advance(max(0, min(done, 1)) * shareReady)
 		})
 		if err != nil {
 			return err
@@ -243,6 +268,7 @@ func (r *Runner) run(job *Job, plan Plan) error {
 			return err
 		}
 	}
+	job.advance(shareLevels)
 
 	// Each take becomes its own piece, and the pieces are independent, so they
 	// encode in parallel. The slot a piece writes to is its index, so the
@@ -285,7 +311,7 @@ func (r *Runner) run(job *Job, plan Plan) error {
 		job.update(func(j *Status) {
 			j.Step = fmt.Sprintf("tomas %d de %d", n, totalPieces)
 			if totalPieces > 0 {
-				j.Progress = float64(n) / float64(totalPieces)
+				j.Progress = max(j.Progress, shareLevels+(sharePieces-shareLevels)*float64(n)/float64(totalPieces))
 			}
 		})
 	}
@@ -328,6 +354,7 @@ feed:
 	if err := concat(job, pieces, plan.Output); err != nil {
 		return err
 	}
+	job.advance(shareJoined)
 
 	if plan.Music != nil {
 		job.update(func(j *Status) { j.Step = "mezclando la música" })
@@ -338,6 +365,11 @@ feed:
 
 	if d, err := ProbeDuration(plan.Output); err == nil {
 		job.update(func(j *Status) { j.Duration = d })
+	}
+	if plan.Done != nil {
+		if err := plan.Done(); err != nil {
+			return err
+		}
 	}
 	return nil
 }

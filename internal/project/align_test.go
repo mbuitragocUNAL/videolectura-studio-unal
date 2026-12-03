@@ -53,3 +53,32 @@ func TestTimerRefusesATranscriptMissingTheStart(t *testing.T) {
 		t.Error("placed a moment from a transcript that missed the first eight words")
 	}
 }
+
+func TestMatchMarksRepeatsAndGaps(t *testing.T) {
+	text := []rune("El átomo de carbono forma cuatro enlaces con sus vecinos.")
+	a := Alignment{Words: []Word{
+		{"El", 0, .2}, {"átomo", .2, .6}, {"de", .6, .7},
+		{"el", .9, 1.0}, {"átomo", 1.0, 1.4}, // a restart
+		{"de", 1.4, 1.5}, {"carbono", 1.5, 2.0}, {"forma", 2.0, 2.3},
+		{"vecinos.", 3.0, 3.5}, // «cuatro enlaces con sus» skipped
+	}}
+	words, missing := a.Match(text)
+	if len(words) != len(a.Words) {
+		t.Fatalf("got %d words, want %d", len(words), len(a.Words))
+	}
+	extra := 0
+	for _, w := range words {
+		if w.From < 0 {
+			extra++
+		}
+	}
+	if extra != 3 {
+		t.Errorf("unmatched heard words = %d, want 3 (the restart «el átomo de»): %+v", extra, words)
+	}
+	if words[len(words)-1].From < 0 || string(text[words[len(words)-1].From:words[len(words)-1].To]) != "vecinos" {
+		t.Errorf("last word placed at %d–%d", words[len(words)-1].From, words[len(words)-1].To)
+	}
+	if len(missing) != 1 || missing[0].Text != "cuatro enlaces con sus" {
+		t.Errorf("missing = %+v, want one stretch «cuatro enlaces con sus»", missing)
+	}
+}

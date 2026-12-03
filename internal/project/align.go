@@ -69,27 +69,33 @@ func alike(a, b string) bool {
 	return a[:n-1] == b[:n-1]
 }
 
-// Timer turns a place in the text the reader read into the moment they read
-// it. It matches the transcript's words to the text in order (a longest
-// common subsequence, so words Whisper got wrong or invented are skipped) and
-// puts each place in the pause before the word that follows it. ok is false
-// when too little of the text was heard to trust.
-func (a Alignment) Timer(text []rune) func(offset int) (float64, bool) {
-	none := func(int) (float64, bool) { return 0, false }
-	want := tokens(text)
-	var heard []token
-	for _, w := range a.Words {
+// heardTokens are the transcript's words cut the way the text is, each piece
+// keeping its word's times and index.
+func (a Alignment) heardTokens() (heard []token, owner []int) {
+	for k, w := range a.Words {
 		for _, t := range tokens([]rune(w.Text)) {
 			t.start, t.end = w.Start, w.End
 			heard = append(heard, t)
+			owner = append(owner, k)
 		}
 	}
-	if len(want) == 0 || len(heard) == 0 {
-		return none
-	}
+	return heard, owner
+}
 
-	// lcs[i][j]: longest match of want[i:] against heard[j:].
+// matchTokens pairs the words of the text with the words heard, in order (a
+// longest common subsequence, so words Whisper got wrong or invented are
+// skipped). It returns, for each wanted word, the heard index or -1, and how
+// many matched.
+func matchTokens(want, heard []token) ([]int, int) {
 	n, m := len(want), len(heard)
+	match := make([]int, n)
+	for i := range match {
+		match[i] = -1
+	}
+	if n == 0 || m == 0 {
+		return match, 0
+	}
+	// lcs[i][j]: longest match of want[i:] against heard[j:].
 	lcs := make([][]int32, n+1)
 	for i := range lcs {
 		lcs[i] = make([]int32, m+1)
@@ -106,10 +112,6 @@ func (a Alignment) Timer(text []rune) func(offset int) (float64, bool) {
 			}
 		}
 	}
-	match := make([]int, n) // heard index for each wanted word, or -1
-	for i := range match {
-		match[i] = -1
-	}
 	for i, j := 0, 0; i < n && j < m; {
 		switch {
 		case alike(want[i].norm, heard[j].norm) && lcs[i][j] == lcs[i+1][j+1]+1:
@@ -121,7 +123,78 @@ func (a Alignment) Timer(text []rune) func(offset int) (float64, bool) {
 			j++
 		}
 	}
-	if int(lcs[0][0])*2 < n {
+	return match, int(lcs[0][0])
+}
+
+// Heard is one word of a take's transcript, placed against the text the
+// reader was reading: From and To are runes in that text, or -1 when the word
+// is not in it (a repeat, a slip, something Whisper invented).
+type Heard struct {
+	Text  string  `json:"w"`
+	Start float64 `json:"a"`
+	End   float64 `json:"b"`
+	From  int     `json:"desde"`
+	To    int     `json:"hasta"`
+}
+
+// Unheard is a stretch of the text nobody said, as far as Whisper could tell.
+type Unheard struct {
+	From int    `json:"desde"`
+	To   int    `json:"hasta"`
+	Text string `json:"texto"`
+}
+
+// Match lays the transcript over the text: every heard word with where it is
+// in the text, and the stretches of the text that were not heard.
+func (a Alignment) Match(text []rune) (words []Heard, missing []Unheard) {
+	want := tokens(text)
+	heard, owner := a.heardTokens()
+	match, _ := matchTokens(want, heard)
+
+	words = make([]Heard, len(a.Words))
+	for k, w := range a.Words {
+		words[k] = Heard{Text: w.Text, Start: w.Start, End: w.End, From: -1, To: -1}
+	}
+	for i, j := range match {
+		if j < 0 {
+			continue
+		}
+		h := &words[owner[j]]
+		if h.From < 0 || want[i].from < h.From {
+			h.From = want[i].from
+		}
+		h.To = max(h.To, want[i].to)
+	}
+	for i := 0; i < len(want); {
+		if match[i] >= 0 {
+			i++
+			continue
+		}
+		j := i
+		for j+1 < len(want) && match[j+1] < 0 {
+			j++
+		}
+		from, to := want[i].from, want[j].to
+		missing = append(missing, Unheard{From: from, To: to, Text: string(text[from:to])})
+		i = j + 1
+	}
+	return words, missing
+}
+
+// Timer turns a place in the text the reader read into the moment they read
+// it. It matches the transcript's words to the text in order and puts each
+// place in the pause before the word that follows it. ok is false when too
+// little of the text was heard to trust.
+func (a Alignment) Timer(text []rune) func(offset int) (float64, bool) {
+	none := func(int) (float64, bool) { return 0, false }
+	want := tokens(text)
+	heard, _ := a.heardTokens()
+	if len(want) == 0 || len(heard) == 0 {
+		return none
+	}
+	n := len(want)
+	match, matched := matchTokens(want, heard)
+	if matched*2 < n {
 		return none
 	}
 	// A transcript that missed the start or the end of the take (Whisper

@@ -9,6 +9,8 @@
  */
 import type { Take } from './useStudio'
 import { preferred } from './useStudio'
+import { keptSpans, removedBy } from './useTakeEditor'
+import { cutWords, findRestarts, findSkips, restartCut } from './useTranscripts'
 
 /** One stretch of one take, placed on the finished video's clock. */
 export interface Segment {
@@ -22,8 +24,28 @@ export interface Segment {
   startsAt: number
 }
 
+/** A quotation of a few words for a flag, cut at a word. */
+function short(text: string, max = 48): string {
+  const t = text.trim()
+  if (t.length <= max) return t
+  const at = t.lastIndexOf(' ', max)
+  return `${t.slice(0, at > 20 ? at : max)}…`
+}
+
+/** Something about a take worth a look before the render. */
+export interface Flag {
+  kind: 'satura' | 'incompleta' | 'lenta' | 'rapida' | 'cita' | 'nombre' | 'repite' | 'salta' | 'corta'
+  /** Short, for a chip. */
+  label: string
+  /** What it means, for a title. */
+  detail: string
+  /** Loud: it will be heard in the video as it is. */
+  severe: boolean
+}
+
 export const useMontage = () => {
   const studio = useStudio()
+  const transcripts = useTranscripts()
 
   /**
    * Takes in the order the passage runs, not the order they were recorded.
@@ -125,5 +147,135 @@ export const useMontage = () => {
     ),
   )
 
-  return { ordered, superseded, segments, total, segmentAt, sourceTime, missing }
+  /** Second of the finished video a second of a take lands on; null for a take the video leaves out. */
+  function montageTime(takeId: number, seconds: number): number | null {
+    let last: Segment | null = null
+    for (const s of segments.value) {
+      if (s.takeId !== takeId) continue
+      // Inside a cut: where the video resumes.
+      if (seconds < s.from) return s.startsAt
+      if (seconds <= s.to) return s.startsAt + (seconds - s.from)
+      last = s
+    }
+    return last ? last.startsAt + (last.to - last.from) : null
+  }
+
+  /** Where a paragraph with no take would sit, so the gap can be drawn. */
+  const gaps = computed(() => missing.value.map((p) => {
+    const after = segments.value.find(s => s.paragraph > p.index)
+    return { paragraph: p.index, at: after ? after.startsAt : total.value }
+  }))
+
+  /*
+   * What is worth a look before the render, take by take. Every one of these
+   * used to be visible only in Grabar, one paragraph at a time, or not at all.
+   *
+   * The pace is judged against the reader's own: a take much slower than
+   * their median likely holds a long pause or a sentence read twice, which is
+   * exactly what Montar is for. Against the goal it would flag everything the
+   * day the goal is set too short.
+   */
+  const pace = usePace()
+
+  const speechRate = (take: Take) => {
+    const p = pace.plan.value.find(x => x.index === take.paragraph)
+    if (!p || take.plate || p.words < 8) return null
+    const kept = take.duration - removedBy(take.cuts ?? [])
+    return (p.words - p.quoteWords) / Math.max(0.1, kept - p.quote)
+  }
+
+  const medianRate = computed(() => {
+    const rates = ordered.value
+      .map(speechRate)
+      .filter((r): r is number => r !== null && r * 60 <= 400)
+      .sort((a, b) => a - b)
+    return rates.length >= 5 ? rates[Math.floor(rates.length / 2)]! : null
+  })
+
+  function flagsOf(take: Take): Flag[] {
+    const out: Flag[] = []
+    if (take.clips) {
+      out.push({
+        kind: 'satura', label: 'satura', severe: true,
+        detail: `El micrófono saturó ${take.clips} ${take.clips === 1 ? 'vez' : 'veces'}: se oye como un chasquido.`,
+      })
+    }
+    const rate = speechRate(take)
+    const median = medianRate.value
+    if (rate !== null && rate * 60 > 400) {
+      out.push({
+        kind: 'incompleta', label: 'incompleta', severe: true,
+        detail: `Dura demasiado poco para sus palabras (${Math.round(rate * 60)} por minuto): parece cortada.`,
+      })
+    }
+    else if (rate !== null && median) {
+      if (rate < median * 0.65) {
+        out.push({
+          kind: 'lenta', label: 'lenta', severe: false,
+          detail: 'Mucho más lenta que tus otras tomas: quizá una pausa larga o una frase leída dos veces.',
+        })
+      }
+      else if (rate > median * 1.5) {
+        out.push({
+          kind: 'rapida', label: 'rápida', severe: false,
+          detail: 'Mucho más rápida que tus otras tomas: revisa que no falte una frase.',
+        })
+      }
+    }
+    if (!take.plate) {
+      const quote = studio.quoteOfParagraph(take.paragraph)
+      if (quote && !(take.cues ?? []).some(c => c.quote === quote.clip)) {
+        out.push({
+          kind: 'cita', label: 'sin cita', severe: true,
+          detail: `La cita de ${quote.personaje} no sonó en esta toma (N): el video la dejaría muda.`,
+        })
+      }
+      else if (quote && studio.speakerLabel(take.paragraph) && !studio.saysTheName(take, quote.clip)) {
+        out.push({
+          kind: 'nombre', label: 'sin nombre', severe: false,
+          detail: `No se oye «${quote.personaje}.» antes de la cita.`,
+        })
+      }
+    }
+    // What Whisper heard, for the takes it has: only patterns it is
+    // trustworthy on (useTranscripts).
+    const heard = take.plate ? null : transcripts.of(take.id)
+    if (heard) {
+      const cuts = take.cuts ?? []
+      const skips = findSkips(heard, take.duration)
+      if (skips.length) {
+        const words = skips.reduce((n, x) => n + x.words, 0)
+        out.push({
+          kind: 'salta', label: 'salta texto', severe: true,
+          detail: `No se oye «${short(skips[0]!.texto)}»${skips.length > 1 ? ` ni ${skips.length - 1} tramo(s) más` : ''} (${words} palabras) y no hubo tiempo de decirlo: ¿te lo saltaste?`,
+        })
+      }
+      const restarts = findRestarts(heard).filter(r => !restartCut(r, cuts))
+      if (restarts.length) {
+        out.push({
+          kind: 'repite', label: 'repite', severe: false,
+          detail: `Dices «${short(restarts[0]!.words)}» dos veces${restarts.length > 1 ? `, y ${restarts.length - 1} repetición(es) más` : ''}: en sus palabras está el botón para cortarlo.`,
+        })
+      }
+      const lost = cutWords(heard, cuts)
+      if (lost.length >= 3) {
+        out.push({
+          kind: 'corta', label: 'corte con texto', severe: false,
+          detail: `Un corte quita «${short(lost.map(w => w.w).join(' '))}», que no se dice en otra parte de la toma.`,
+        })
+      }
+    }
+    return out
+  }
+
+  /** The takes in the video with something to look at, in the order they play. */
+  const flagged = computed(() =>
+    ordered.value.map(take => ({ take, flags: flagsOf(take) })).filter(x => x.flags.length))
+
+  const flagsById = computed(() => new Map(flagged.value.map(x => [x.take.id, x.flags])))
+
+  return {
+    ordered, superseded, segments, total, segmentAt, sourceTime, missing,
+    montageTime, gaps, flagsOf, flagged, flagsById,
+  }
 }

@@ -1,11 +1,13 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -26,6 +28,7 @@ func (h *Hub) musicRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/musica", h.listMusic)
 	mux.HandleFunc("POST /api/musica", h.uploadMusic)
 	mux.HandleFunc("GET /api/musica/{name}", h.musicFile)
+	mux.HandleFunc("PUT /api/musica/{name}/creditos", h.musicCredits)
 }
 
 func (h *Hub) musicPath(name string) (string, error) {
@@ -40,6 +43,74 @@ type musicEntry struct {
 	Name     string  `json:"nombre"`
 	Bytes    int64   `json:"bytes"`
 	Duration float64 `json:"dur"`
+	// Title and Artist are the file's own tags, when it has them.
+	Title  string `json:"titulo,omitempty"`
+	Artist string `json:"autor,omitempty"`
+	// Credits is the attribution the track's licence asks for, as the reader
+	// wrote it once (<track>.creditos.txt beside it) for every video to use.
+	Credits string `json:"creditos,omitempty"`
+}
+
+// creditsPath is where a track's attribution is kept, beside the track.
+func creditsPath(track string) string {
+	return strings.TrimSuffix(track, filepath.Ext(track)) + ".creditos.txt"
+}
+
+// musicTags reads a track's title and artist.
+func musicTags(path string) (title, artist string) {
+	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=title,artist",
+		"-of", "json", path).Output()
+	if err != nil {
+		return "", ""
+	}
+	var probe struct {
+		Format struct {
+			Tags map[string]string `json:"tags"`
+		} `json:"format"`
+	}
+	if json.Unmarshal(out, &probe) != nil {
+		return "", ""
+	}
+	tag := func(k string) string {
+		for key, v := range probe.Format.Tags {
+			if strings.EqualFold(key, k) {
+				return strings.TrimSpace(v)
+			}
+		}
+		return ""
+	}
+	return tag("title"), tag("artist")
+}
+
+// musicCredits saves the attribution for a track, so the description of
+// every reading that uses it carries the same words.
+func (h *Hub) musicCredits(w http.ResponseWriter, r *http.Request) {
+	path, err := h.musicPath(r.PathValue("name"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if _, err := os.Stat(path); err != nil {
+		writeError(w, http.StatusNotFound, errNotFound)
+		return
+	}
+	var body struct {
+		Text string `json:"texto"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	text := strings.TrimSpace(body.Text)
+	if len(text) > 2000 {
+		writeError(w, http.StatusBadRequest, errors.New("los créditos son demasiado largos"))
+		return
+	}
+	if err := os.WriteFile(creditsPath(path), []byte(text+"\n"), 0o644); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"creditos": text})
 }
 
 func (h *Hub) listMusic(w http.ResponseWriter, r *http.Request) {
@@ -53,8 +124,12 @@ func (h *Hub) listMusic(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		d, _ := render.ProbeDuration(filepath.Join(h.cfg.MusicDir, e.Name()))
-		out = append(out, musicEntry{Name: e.Name(), Bytes: info.Size(), Duration: d})
+		path := filepath.Join(h.cfg.MusicDir, e.Name())
+		d, _ := render.ProbeDuration(path)
+		title, artist := musicTags(path)
+		credits, _ := os.ReadFile(creditsPath(path))
+		out = append(out, musicEntry{Name: e.Name(), Bytes: info.Size(), Duration: d,
+			Title: title, Artist: artist, Credits: strings.TrimSpace(string(credits))})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	writeJSON(w, http.StatusOK, out)

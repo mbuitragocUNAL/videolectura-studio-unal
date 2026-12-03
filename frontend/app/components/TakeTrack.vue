@@ -99,7 +99,9 @@ function draw() {
   }
 
   const mid = h / 2
-  ctx.fillStyle = '#46525f'
+  // The theme's colours, read when drawing: a canvas does not follow CSS.
+  const css = getComputedStyle(el)
+  ctx.fillStyle = css.getPropertyValue('--color-score-wave').trim() || '#46525f'
   for (let x = 0; x < w; x++) {
     const amp = Math.min(1, peaks[x]! * 3) * (h / 2 - 2)
     ctx.fillRect(x, mid - Math.max(amp, 0.5), 1, Math.max(amp * 2, 1))
@@ -107,14 +109,15 @@ function draw() {
 
   // The floor the silence detector works against, so a proposal is legible as
   // a consequence of something visible rather than a verdict out of nowhere.
-  ctx.strokeStyle = 'rgba(255,255,255,.07)'
+  ctx.strokeStyle = css.getPropertyValue('--color-score-grid').trim() || 'rgba(255,255,255,.07)'
   ctx.beginPath()
   ctx.moveTo(0, mid)
   ctx.lineTo(w, mid)
   ctx.stroke()
 }
 
-watch([() => props.view, () => props.take.id, width, height], draw, { deep: true, flush: 'post' })
+const colorMode = useColorMode()
+watch([() => props.view, () => props.take.id, width, height, () => colorMode.value], draw, { deep: true, flush: 'post' })
 onMounted(draw)
 
 /* ---------- the ruler ---------- */
@@ -241,7 +244,7 @@ function cutLength(c: Cut) {
 <template>
   <div
     ref="root"
-    class="relative w-full h-full bg-[#0d0f12] border border-score-grid rounded-[3px] overflow-hidden select-none"
+    class="relative w-full h-full bg-score-track border border-score-grid rounded-[3px] overflow-hidden select-none"
     :class="dragging ? 'cursor-col-resize' : 'cursor-text'"
     @mousedown="onDown"
     @mousemove="onMove"
@@ -251,11 +254,11 @@ function cutLength(c: Cut) {
     <canvas ref="canvas" class="absolute inset-0 pointer-events-none" />
 
     <!-- ruler -->
-    <div class="absolute inset-x-0 top-0 h-[15px] bg-score-bg/70 pointer-events-none">
+    <div class="absolute inset-x-0 top-0 h-[15px] bg-score-stave border-b border-score-grid pointer-events-none">
       <template v-for="t in ticks" :key="t.t">
-        <div class="absolute top-0 bottom-0 w-px bg-white/10" :style="{ left: `${at(t.t)}%` }" />
+        <div class="absolute top-0 bottom-0 w-px bg-score-edge" :style="{ left: `${at(t.t)}%` }" />
         <div
-          class="absolute top-[1px] pl-1 text-[11px] tabular text-score-faint"
+          class="absolute top-0 pl-1 text-[11px] leading-[14px] tabular text-score-dim"
           :style="{ left: `${at(t.t)}%` }"
         >{{ t.label }}</div>
       </template>
@@ -269,8 +272,8 @@ function cutLength(c: Cut) {
       :class="[
         p.kind === 'retake'
           ? 'border-[var(--color-voice-socrates)]/70 bg-[var(--color-voice-socrates)]/10 hover:bg-[var(--color-voice-socrates)]/20'
-          : 'border-score-edge bg-white/[0.04] hover:bg-white/[0.08]',
-        focus === p ? 'ring-1 ring-inset ring-white/40' : '',
+          : 'border-score-edge bg-score-tint/[0.04] hover:bg-score-tint/[0.08]',
+        focus === p ? 'ring-1 ring-inset ring-score-tint/40' : '',
       ]"
       :style="{ left: `${at(p.from)}%`, width: `${widthOf(p.to - p.from)}%` }"
       :title="`${p.why} — clic para cortar`"
@@ -308,7 +311,7 @@ function cutLength(c: Cut) {
     <!-- the pending selection -->
     <div
       v-if="selection && visible(selection)"
-      class="absolute top-[15px] bottom-[14px] bg-white/15 border-x border-white/50 pointer-events-none"
+      class="absolute top-[15px] bottom-[14px] bg-score-tint/15 border-x border-score-tint/50 pointer-events-none"
       :style="{ left: `${at(selection.from)}%`, width: `${widthOf(selection.to - selection.from)}%` }"
     />
 
@@ -339,7 +342,7 @@ function cutLength(c: Cut) {
     />
     <div
       v-if="hover !== null && !dragging"
-      class="absolute top-[15px] bottom-[14px] w-px bg-white/25 pointer-events-none"
+      class="absolute top-[15px] bottom-[14px] w-px bg-score-tint/25 pointer-events-none"
       :style="{ left: `${at(hover)}%` }"
     />
 
