@@ -36,6 +36,18 @@ Arriba, la **vista previa**: el párrafo elegido tal como se verá en el video a
 empezar a leerlo (con la figura fija a la derecha si la hay) y, al lado, qué pasa
 en él: una figura que sale con su pie, una cita que disparas con `N`. La línea de
 tiempo con las pistas está en Montar.
+
+Junto a la vista previa:
+
+- **Ritmo.** Eliges cuánto quieres que dure la lectura (10, 15, 20 o 25 minutos;
+  las reglas piden entre 5 y 25). Con eso, cada párrafo tiene una meta según sus
+  palabras (pie incluido) y su cita. Mientras grabas, la barra se llena contra
+  esa meta: verde a buen ritmo, roja si ya la pasaste. Es solo visual: un tic
+  sonoro quedaría en la toma. Abajo dice a cuántas palabras por minuto lees y en
+  cuánto quedaría la lectura completa a ese paso.
+- **Tomas de este párrafo.** Todas, de la más reciente a la más vieja, con su
+  duración, cuándo se grabó, si satura, y cuál usa el video (la más reciente).
+  Cada una se puede escuchar. Para volver a una anterior, borra las de encima.
 A la derecha, el panel de grabación, las citas y las secciones.
 
 Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación se

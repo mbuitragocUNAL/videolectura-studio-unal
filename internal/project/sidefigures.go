@@ -185,9 +185,22 @@ func sentenceEnd(text []rune, i int) int {
 		for k < len(text) && strings.ContainsRune(closers, text[k]) {
 			k++
 		}
-		if k == len(text) || text[k] == ' ' {
+		if k == len(text) {
 			return k
 		}
+		if text[k] != ' ' {
+			continue
+		}
+		// An abbreviation is not a stop: «Kroto (n. 1939)», «p. ej. el…».
+		// A sentence starts with neither a lowercase letter nor a digit.
+		n := k
+		for n < len(text) && text[n] == ' ' {
+			n++
+		}
+		if n < len(text) && (unicode.IsLower(text[n]) || unicode.IsDigit(text[n])) {
+			continue
+		}
+		return k
 	}
 	return len(text)
 }

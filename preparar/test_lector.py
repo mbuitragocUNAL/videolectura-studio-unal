@@ -72,5 +72,15 @@ class QuienCita(unittest.TestCase):
         self.assertEqual(lector.quien_cita("como se ve en la Figura 3:"), "")
 
 
+class FinDeFrase(unittest.TestCase):
+    def test_una_abreviatura_no_termina_la_frase(self):
+        texto = "una fotografía de Harold Kroto (n. 1939), que compartió el premio. Luego sigue."
+        fin = lector.FIN_FRASE.search(texto)
+        self.assertEqual(texto[:fin.end()], "una fotografía de Harold Kroto (n. 1939), que compartió el premio.")
+
+    def test_al_final_del_texto_y_con_comillas(self):
+        self.assertEqual(lector.FIN_FRASE.search("dijo «basta.»").end(), len("dijo «basta.»"))
+
+
 if __name__ == "__main__":
     unittest.main()

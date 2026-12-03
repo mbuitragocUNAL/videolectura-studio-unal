@@ -531,7 +531,13 @@ export function sentenceEnd(text: string, i: number) {
     if (!'.!?…'.includes(text[j]!)) continue
     let k = j + 1
     while (k < text.length && '»”")]'.includes(text[k]!)) k++
-    if (k === text.length || text[k] === ' ') return k
+    if (k === text.length) return k
+    if (text[k] !== ' ') continue
+    // An abbreviation is not a stop: «Kroto (n. 1939)». A sentence starts
+    // with neither a lowercase letter nor a digit.
+    const next = text.slice(k).trimStart()[0]
+    if (next && (/\p{Ll}|\p{N}/u).test(next)) continue
+    return k
   }
   return text.length
 }

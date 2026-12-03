@@ -56,8 +56,9 @@ IDENT = re.compile(r"\d+|[A-Z]{1,3}")
 PIE = re.compile(r"^\s*(FIGURAS?|Figuras?|FIG\.|Fig\.|LÁMINAS?|Láminas?|LAMINAS?|TABLAS?|Tablas?)\s+"
                  r"(\d+|[A-Z]{1,3})(?:\s*(?:,|y)\s*(?:\d+|[A-Z]{1,3}))*\s*[.:]")
 # Fin de frase: el punto (o ?, !, …) seguido de espacio o de fin de texto,
-# admitiendo comillas o paréntesis de cierre en medio.
-FIN_FRASE = re.compile(r"[.?!…][»”\"')\]]*(?=\s|$)")
+# admitiendo comillas o paréntesis de cierre en medio. Si lo que sigue empieza
+# en minúscula o en cifra es una abreviatura («Kroto (n. 1939)»), no un final.
+FIN_FRASE = re.compile(r"[.?!…][»”\"')\]]*(?=\s*$|\s+[^\sa-záéíóúüñ0-9])")
 CITA_ANGULAR = re.compile(r"«[^»]{12,}?»")
 
 PALABRAS_POR_MINUTO = 150

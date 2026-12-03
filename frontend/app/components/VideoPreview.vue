@@ -123,30 +123,33 @@ const layout = computed(() => {
       </div>
     </div>
 
-    <div class="min-w-0">
-      <h2 class="text-[14px] font-semibold text-highlighted mb-2">Qué pasa en este párrafo</h2>
-      <ul class="grid gap-2 text-[13px]">
-        <li v-if="fixed" class="flex items-start gap-2">
-          <UIcon name="i-lucide-panel-right" class="size-4 shrink-0 mt-0.5 text-score-dim" />
-          <span><b>{{ figName(fixed.figura) }}</b> queda fija a la derecha mientras lees este párrafo; el texto se hace más angosto (2.f).</span>
-        </li>
-        <li v-for="e in events" :key="`${e.figura}-${e.n}`" class="flex items-start gap-2">
-          <UIcon :name="e.modo === 'pie' ? 'i-lucide-image' : 'i-lucide-repeat'" class="size-4 shrink-0 mt-0.5 text-score-dim" />
-          <span v-if="e.modo === 'pie'">
-            Primera mención de <b>{{ figName(e.figura) }}</b>: sigue hasta el final de la frase que la nombra y ahí lee el pie (y el texto que tenga la imagen). El video la muestra con su pie mientras lo lees (2.d). El pie va marcado en el párrafo y en la presentación.
-          </span>
-          <span v-else><b>{{ figName(e.figura) }}</b> otra vez: sale 2 s sin pie y vuelve con la flecha (2.e).</span>
-          <img v-if="e.modo === 'pie'" :src="`/assets/figuras/${e.figura}-pie.png`" alt="" class="w-[72px] shrink-0 rounded-[2px] bg-white border border-score-grid">
-        </li>
-        <li v-if="quote" class="flex items-start gap-2">
-          <UIcon name="i-lucide-volume-2" class="size-4 shrink-0 mt-0.5" :style="{ color: studio.colourOf(quote.personaje) }" />
-          <span>Cita de <b>{{ quote.personaje }}</b>: cuando llegues, pulsa <b>N</b> y calla mientras suena (2.i).</span>
-        </li>
-        <li v-if="!fixed && !events.length && !quote" class="flex items-start gap-2 text-score-dim">
-          <UIcon name="i-lucide-align-left" class="size-4 shrink-0 mt-0.5" />
-          <span>Solo texto: la línea que lees queda a la altura de la marca del borde izquierdo y el texto corre con tu voz.</span>
-        </li>
-      </ul>
+    <div class="min-w-0 grid gap-4 content-start">
+      <!-- What the video does here, only when it does something beyond the text. -->
+      <section v-if="fixed || events.length || quote">
+        <h2 class="text-[14px] font-semibold text-highlighted mb-1.5">Qué pasa en este párrafo</h2>
+        <ul class="grid gap-1.5 text-[13px]">
+          <li v-if="fixed" class="flex items-start gap-2">
+            <UIcon name="i-lucide-panel-right" class="size-4 shrink-0 mt-0.5 text-score-dim" />
+            <span><b>{{ figName(fixed.figura) }}</b> queda fija a la derecha; el texto se hace más angosto (2.f).</span>
+          </li>
+          <li v-for="e in events" :key="`${e.figura}-${e.n}`" class="flex items-start gap-2">
+            <UIcon :name="e.modo === 'pie' ? 'i-lucide-image' : 'i-lucide-repeat'" class="size-4 shrink-0 mt-0.5 text-score-dim" />
+            <span v-if="e.modo === 'pie'">
+              Primera mención de <b>{{ figName(e.figura) }}</b>: al terminar la frase que la nombra, lee el pie; el video la muestra con su pie mientras tanto (2.d).
+            </span>
+            <span v-else><b>{{ figName(e.figura) }}</b> otra vez: sale 2 s sin pie y vuelve con la flecha (2.e).</span>
+          </li>
+          <li v-if="quote" class="flex items-start gap-2">
+            <UIcon name="i-lucide-volume-2" class="size-4 shrink-0 mt-0.5" :style="{ color: studio.colourOf(quote.personaje) }" />
+            <span>Cita de <b>{{ quote.personaje }}</b>: cuando llegues, pulsa <b>N</b> y calla mientras suena (2.i).</span>
+          </li>
+        </ul>
+      </section>
+
+      <div class="grid grid-cols-2 gap-6">
+        <PacePanel :paragraph="paragraph" />
+        <TakeHistory :paragraph="paragraph" />
+      </div>
     </div>
   </div>
 </template>

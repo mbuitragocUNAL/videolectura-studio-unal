@@ -147,3 +147,15 @@ func TestBeatsPlaceTheCaptionWhereItIsRead(t *testing.T) {
 		t.Errorf("with the caption recorded apart got %+v, want the plain page", got)
 	}
 }
+
+func TestSentenceEndSkipsAbbreviations(t *testing.T) {
+	text := []rune("Es de justicia, con la Figura 31, una fotografía de Harold Kroto (n. 1939), que compartió el premio. Luego sigue.")
+	i := mention(text, "Figura 31", 0)
+	got := string(text[:sentenceEnd(text, i)])
+	if want := "Es de justicia, con la Figura 31, una fotografía de Harold Kroto (n. 1939), que compartió el premio."; got != want {
+		t.Fatalf("sentence ends at %q, want %q", got, want)
+	}
+	if end := sentenceEnd([]rune("Fin «de la cita.» Otra."), 0); end != len([]rune("Fin «de la cita.»")) {
+		t.Fatalf("closing quote: end at %d", end)
+	}
+}
