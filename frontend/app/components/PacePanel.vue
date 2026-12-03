@@ -8,7 +8,7 @@
  * While you record it, the bar fills against that target: a metronome you can
  * see. It never ticks out loud, because a tick would be in the take.
  *
- * The page you read from used to scroll at a fixed speed you set by hand,
+ * The text you read from used to scroll at a fixed speed you set by hand,
  * which no reader keeps: you slow down on a hard sentence and stop at every
  * full stop. Now it moves at your own spoken pace, measured from your takes,
  * and only while you are talking.
@@ -101,15 +101,15 @@ const fmt = (s: number) => {
       </div>
     </template>
 
-    <!-- The page you read from: it follows your voice, not a speed you set. -->
+    <!-- The reading mode (F): it follows your voice, not a speed you set. -->
     <div class="mt-3 pt-2 border-t border-score-grid">
       <USwitch
         v-model="followVoice"
         size="sm"
-        label="La presentación sigue tu voz"
+        label="El modo lectura sigue tu voz"
         :description="followVoice
           ? `Avanza mientras hablas, a ${Math.round(voiceRate * 60)} palabras por minuto de voz${measured ? ' (medido en tus tomas)' : ''}, y se detiene en tus pausas.`
-          : 'Quieta: la mueves tú (espacio, flechas).'"
+          : 'Quieto: lo mueves tú con la rueda o el trackpad.'"
         :ui="{ label: 'text-[12px] text-highlighted font-medium', description: 'text-[12px] text-score-dim' }"
       />
     </div>

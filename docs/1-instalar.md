@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Docker** | Docker Desktop en macOS o Windows, Docker Engine en Linux. Todo el estudio corre en un contenedor: no hay que instalar Go, Node, Python ni ffmpeg. |
-| **Google Chrome** | Para grabar: la consola, la ventana de presentación y el micrófono están probados en Chrome. |
+| **Google Chrome** | Para grabar: la consola y el micrófono están probados en Chrome. |
 | **Espacio** | Unos 6 GB: la imagen (~3 GB), el modelo de Whisper que se descarga en el primer render (~500 MB) y tus tomas. |
 | **El PDF del libro** | Con capa de texto: si puedes seleccionar el texto en un visor de PDF, sirve. Un libro escaneado como imagen no. |
 | **Audífonos** | Las citas con voz sintética suenan por ellos mientras grabas, sin que el micrófono las capte. |

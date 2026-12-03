@@ -10,10 +10,10 @@ sin usarse.
 ## Antes de empezar
 
 1. Abre la lectura en la consola (**Grabar** al prepararla, o desde **Lecturas**).
-2. En el panel de grabación, a la derecha, pulsa **Abrir presentación**: se abre
-   otra ventana con solo el texto, la que vas a mirar mientras lees. El panel
-   marca cada paso de la preparación y deja activo solo el siguiente:
-   presentación, micrófono y Grabar.
+2. Todo pasa en esta ventana: no hay que abrir otra. Lees desde la lista de
+   párrafos o desde el **modo lectura** (`F`): el párrafo elegido a pantalla
+   completa, en letra grande. Si quieres leer en otro monitor, «Otra pantalla»
+   (en Más controles) abre una copia del modo lectura; no hace falta para grabar.
 3. Pulsa **Abrir el micrófono** y elige el tuyo. Lee una frase fuerte: el
    medidor debe quedar en «holgado» o «al límite». Si dice **«satura: baja la
    entrada»**, baja el volumen de entrada del micrófono (Mac: Ajustes del
@@ -45,12 +45,11 @@ Junto a la vista previa:
   esa meta: verde a buen ritmo, roja si ya la pasaste. Es solo visual: un tic
   sonoro quedaría en la toma. Abajo dice a cuántas palabras por minuto lees y en
   cuánto quedaría la lectura completa a ese paso.
-- **La presentación sigue tu voz** (se puede apagar en Ritmo). Ya no hay una
-  velocidad fija: mientras grabas, la página avanza a tu ritmo de voz, medido en
-  tus propias tomas, solo mientras hablas (o suena una cita), y se queda quieta
-  en tus pausas y mientras lees un pie. Un párrafo que cabe en la pantalla no se
-  mueve; uno largo empieza a subir cuando la línea que lees pasa la altura de
-  los ojos.
+- **El modo lectura sigue tu voz** (se puede apagar en Ritmo). No hay una
+  velocidad fija: mientras grabas, el texto avanza a tu ritmo de voz, medido en
+  tus propias tomas, solo mientras hablas (o suena una cita), y se queda quieto
+  en tus pausas. Un párrafo que cabe en la pantalla no se mueve; uno largo
+  empieza a subir cuando la línea que lees pasa la altura de los ojos.
 - **Tomas de este párrafo.** Todas, de la más reciente a la más vieja, con su
   duración, cuándo se grabó, si satura y cuál usa el video («en uso»). Cada una
   se puede escuchar, **usar** (aunque haya otras más nuevas) o **borrar** (pide
@@ -58,14 +57,13 @@ Junto a la vista previa:
   nueva.
 A la derecha, el panel de grabación, las citas y las secciones.
 
-Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`) y la presentación se
-coloca sola. El elegido va iluminado: eso es lo que lees, y debajo dice qué
+Eliges un párrafo (pulsándolo, o con `Av Pág` / `Re Pág`). El elegido va iluminado: eso es lo que lees, y debajo dice qué
 hacer con él: **Grabar ¶N**, **Volver a grabar ¶N**, o qué falta abrir antes.
 
 Si el párrafo nombra una figura por primera vez, su **pie va dentro del
 párrafo**, al final de la frase que la nombra: llegas al punto y lo lees ahí
-mismo. La presentación lo muestra a la derecha, con la figura, mientras ese
-párrafo está elegido; no tienes que buscarlo en la página.
+mismo, con la figura al lado en el modo lectura; no tienes que buscarlo en la
+página.
 
 Al abrir la consola **sigues donde ibas**: queda elegido el primer párrafo sin
 grabar después del último que grabaste, aunque hayas cerrado el navegador.
@@ -89,8 +87,7 @@ la entrada y grábala otra vez.
 | `Av Pág` / `Re Pág` | párrafo siguiente / anterior |
 | `N` | suena la cita de este párrafo |
 | `P` / `Esc` | volver a sonarla / cortarla |
-| `espacio` | correr o pausar el texto a mano (si apagaste «sigue tu voz») |
-| `↑` `↓` | velocidad de ese avance a mano |
+| `F` / `Esc` | abrir / cerrar el modo lectura |
 | `L` | grabar aparte el pie de una figura (si no lo leíste dentro del párrafo) |
 
 ## Las figuras (2.d y 2.e)

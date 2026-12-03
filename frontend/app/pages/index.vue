@@ -7,7 +7,7 @@
 const studio = useStudio()
 const transport = useTransport()
 const { reading, error, takes, quotes, keptSeconds } = studio
-const { state, connected, notice, countdown, nextQuote, playing, recording, paused, busy } = transport
+const { state, notice, countdown, nextQuote, playing, recording, paused, busy } = transport
 
 type Scope = 'lectura' | 'montaje' | 'render'
 
@@ -111,19 +111,14 @@ onUnmounted(() => {
   transport.disconnect()
 })
 
-/** Projected runtime of the whole reading at the current scroll speed. */
 /** The first words of the paragraph about to be recorded, for the countdown. */
 const firstWords = computed(() => {
   const text = studio.paragraphs.value[transport.paragraph.value]?.text ?? ''
   return text.split(/\s+/).slice(0, 8).join(' ')
 })
 
-const projected = computed(() => {
-  const strip = reading.value?.altoTira ?? 0
-  if (!strip || !state.value.speed) return 0
-  // The strip is rendered at 1920 wide from a 1700 px master.
-  return (strip * (1920 / 1700)) / state.value.speed
-})
+/** How long the montage runs, which the score is laid out against. */
+const projected = computed(() => keptSeconds.value)
 
 /**
  * The quote that N will sound: the one in the paragraph being recorded, not a
@@ -135,26 +130,6 @@ const alreadyFired = computed(() =>
   !!upcoming.value && studio.firedQuotes.value.has(upcoming.value.clip),
 )
 
-/**
- * Move the strip by lines of the passage rather than by pixels.
- *
- * The arrows used to push 200 px of a 21 856 px strip — getting on for four
- * lines, which overshoots whatever you were aiming at, so placing the start of
- * a take meant nudging past it and running the scroll to creep back. A line is
- * the unit the reader is already in, and the studio knows where every one of
- * them sits.
- */
-function stepLine(delta: number) {
-  const all = studio.lines.value
-  const here = studio.lineAt(state.value.f)
-  if (!all.length || !here) {
-    transport.nudge(delta * 200)
-    return
-  }
-  const i = all.findIndex(l => l.n === here.n)
-  const target = all[Math.min(all.length - 1, Math.max(0, i + delta))]
-  if (target) transport.seek(target.f)
-}
 
 /**
  * Choose a paragraph and bring the page to it.
@@ -165,21 +140,13 @@ function stepLine(delta: number) {
  * go, the position clamps at four tenths of a screen in, and both of them are
  * already behind it.
  */
-// The presentation shows, under the page, the captions read inside the chosen
-// paragraph (2.d). Sent again when it connects, and when a caption gets a take
-// of its own (L), which takes it out of the paragraph.
-watch(
-  () => [transport.paragraph.value, transport.connected.value, studio.inlineCaptions(transport.paragraph.value)] as const,
-  ([index, connected]) => { if (connected) transport.showCaptions(studio.inlineCaptions(index)) },
-  { immediate: true, deep: true },
-)
-
-// And how to follow the chosen paragraph while it is recorded: the page moves
-// at your spoken pace and only while you talk (usePace, presentador.vue).
+// How to follow the chosen paragraph while it is recorded: the reading moves
+// on at your spoken pace and only while you talk (usePace). The take's trace
+// is stamped from the same progress, so it is kept even with following off.
 const pace = usePace()
 watch(
-  () => [transport.paragraph.value, transport.connected.value, pace.followVoice.value, pace.followOf(transport.paragraph.value)] as const,
-  ([index, connected, on]) => { if (connected) transport.follow(on ? pace.followOf(index) : null) },
+  () => [transport.paragraph.value, pace.followOf(transport.paragraph.value)] as const,
+  ([index]) => transport.setFollow(pace.followOf(index)),
   { immediate: true, deep: true },
 )
 
@@ -193,17 +160,16 @@ function goToParagraph(index: number) {
   // separate act that sets this back afterwards, so clearing it here — the one
   // place the selection moves — keeps the two from fighting.
   transport.plate.value = false
+  state.value.plate = false
+  state.value.f = paragraph.f
+}
 
-  const span = state.value.viewport
-  if (!span) {
-    transport.seek(paragraph.f)
-    return
-  }
-  // High enough that the whole paragraph is below the eye line when it fits,
-  // never so high that there is no context above it.
-  const height = paragraph.fEnd - paragraph.f
-  const placement = Math.min(0.3, Math.max(0.08, 1 - height / span - 0.08))
-  transport.seek(Math.max(0, paragraph.f + (state.value.anchor - placement) * span))
+/** A section is chosen by its first paragraph. */
+function goToSection(index: number) {
+  const s = studio.sections.value[index]
+  if (!s) return
+  const p = studio.paragraphs.value.findIndex(x => x.fEnd > s.f)
+  if (p >= 0) goToParagraph(p)
 }
 
 function stepParagraph(direction: 1 | -1) {
@@ -219,14 +185,14 @@ function recordParagraph(index: number) {
 function onKey(e: KeyboardEvent) {
   if (e.target instanceof HTMLInputElement) return
   // While the pre-roll counts down nothing is settled yet: a second R here
-  // would ask the presenter for a second take. Let only Escape through.
+  // would start a second take. Let only Escape through.
   if (countdown.value !== null && e.key !== 'Escape') { e.preventDefault(); return }
   // The montage binds the same keys to editing — space plays the take, the
   // arrows walk the playhead — so while it is on screen it owns them. Nothing
   // is recorded from the montage anyway.
   if (scope.value === 'montaje' && !busy.value) return
   switch (e.key) {
-    case ' ': e.preventDefault(); transport.toggleRun(); break
+    case 'f': case 'F': if (!busy.value) transport.readingMode.value = !transport.readingMode.value; break
     case 'n': case 'N': case 'Enter': e.preventDefault(); transport.playNext(); break
     case 'p': case 'P': transport.replayPrevious(); break
     case 'r': case 'R':
@@ -238,16 +204,13 @@ function onKey(e: KeyboardEvent) {
     case 'd': case 'D': if (busy.value) transport.discardTake(); break
     case 'm': case 'M': transport.toggleMute(); break
     case 'l': case 'L': transport.togglePlate(); break
-    case 'a': case 'A': transport.putArrow(state.value.plate ? null : 0.4); break
-    case 'ArrowUp': e.preventDefault(); transport.setSpeed(state.value.speed + 1); break
-    case 'ArrowDown': e.preventDefault(); transport.setSpeed(Math.max(1, state.value.speed - 1)); break
-    case 'ArrowRight': e.preventDefault(); stepLine(e.shiftKey ? 10 : 1); break
-    case 'ArrowLeft': e.preventDefault(); stepLine(e.shiftKey ? -10 : -1); break
     case 'PageDown': e.preventDefault(); stepParagraph(1); break
     case 'PageUp': e.preventDefault(); stepParagraph(-1); break
     case 'Escape':
       if (countdown.value !== null && countdown.value > 0) transport.cancelCountdown()
       else if (playing.value) transport.stopChain()
+      else if (state.value.plate) transport.togglePlate()
+      else if (!busy.value) transport.readingMode.value = false
       break
   }
 }
@@ -279,6 +242,19 @@ function onKey(e: KeyboardEvent) {
         <ThemeMenu />
       </div>
     </header>
+
+    <!-- The page you read from: the chosen paragraph full screen (F). -->
+    <ReadingView
+      v-if="transport.readingMode.value && scope === 'lectura'"
+      :paragraph="transport.paragraph.value"
+      :said="transport.said.value"
+      :phase="state.phase"
+      :recorded="state.recorded"
+      :plate="state.plate"
+      :figure="transport.figure.value"
+      :follow-voice="pace.followVoice.value"
+      @close="transport.readingMode.value = false"
+    />
 
     <!-- The 3·2·1 before a take. It used to be a small number in the header,
          easy to miss: pressing R seemed to do nothing for three seconds. Now
@@ -336,7 +312,7 @@ function onKey(e: KeyboardEvent) {
       <ScoreSystem
         :head="state.f"
         :seconds="projected"
-        @seek="transport.seek"
+        @seek="(f: number) => goToParagraph(Math.max(0, studio.paragraphs.value.findIndex(p => p.fEnd > f)))"
         @pick="editTake"
       />
     </section>
@@ -371,7 +347,6 @@ function onKey(e: KeyboardEvent) {
           :color="playing ? 'neutral' : undefined"
           :variant="playing ? 'subtle' : 'solid'"
           :icon="playing ? 'i-lucide-square' : 'i-lucide-volume-2'"
-          :disabled="!connected"
           @click="playing ? transport.stopChain() : transport.playNext()"
         >
           {{ playing ? 'Cortar la cita' : `Sonar la cita de ${upcoming?.personaje ?? ''}` }}
@@ -383,23 +358,23 @@ function onKey(e: KeyboardEvent) {
         <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave p-3">
           <div class="text-[12px] text-score-dim mb-2">Más controles (también con el teclado)</div>
           <div class="grid grid-cols-2 gap-1">
-            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-up" :disabled="!connected || !studio.paragraphs.value.length" @click="stepParagraph(-1)">
+            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-up" :disabled="!studio.paragraphs.value.length" @click="stepParagraph(-1)">
               Anterior<template #trailing><UKbd value="Re Pág" /></template>
             </UButton>
-            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-down" :disabled="!connected || !studio.paragraphs.value.length" @click="stepParagraph(1)">
+            <UButton variant="ghost" size="xs" icon="i-lucide-chevron-down" :disabled="!studio.paragraphs.value.length" @click="stepParagraph(1)">
               Siguiente<template #trailing><UKbd value="Av Pág" /></template>
             </UButton>
-            <UButton variant="ghost" size="xs" :icon="state.running ? 'i-lucide-pause' : 'i-lucide-play'" :disabled="!connected" @click="transport.toggleRun()">
-              {{ state.running ? 'Detener' : 'Correr' }}<template #trailing><UKbd value="espacio" /></template>
+            <UButton variant="ghost" size="xs" icon="i-lucide-maximize-2" :disabled="busy" @click="transport.readingMode.value = true">
+              Modo lectura<template #trailing><UKbd value="F" /></template>
             </UButton>
-            <UButton variant="ghost" size="xs" icon="i-lucide-rotate-ccw" :disabled="!connected" @click="transport.replayPrevious()">
+            <UButton variant="ghost" size="xs" icon="i-lucide-rotate-ccw" @click="transport.replayPrevious()">
               Repetir cita<template #trailing><UKbd value="P" /></template>
             </UButton>
-            <UButton variant="ghost" size="xs" icon="i-lucide-image" :color="state.plate ? 'primary' : 'neutral'" :disabled="!connected" @click="transport.togglePlate()">
-              Lámina<template #trailing><UKbd value="L" /></template>
+            <UButton variant="ghost" size="xs" icon="i-lucide-image" :color="state.plate ? 'primary' : 'neutral'" @click="transport.togglePlate()">
+              Pie aparte<template #trailing><UKbd value="L" /></template>
             </UButton>
-            <UButton variant="ghost" size="xs" icon="i-lucide-arrow-right" :disabled="!connected" @click="transport.putArrow(0.4)">
-              Flecha<template #trailing><UKbd value="A" /></template>
+            <UButton variant="ghost" size="xs" icon="i-lucide-monitor" title="Una copia del modo lectura para leer en otra pantalla; no hace falta para grabar" @click="transport.openMirror()">
+              Otra pantalla
             </UButton>
           </div>
         </div>
@@ -414,8 +389,7 @@ function onKey(e: KeyboardEvent) {
               :class="state.f >= s.f && state.f < (studio.sections.value[i + 1]?.f ?? 1)
                 ? 'bg-score-tint/[0.06] text-highlighted'
                 : 'text-score-dim hover:bg-score-tint/[0.03] hover:text-highlighted'"
-              :disabled="!connected"
-              @click="transport.goToSection(i)"
+              @click="goToSection(i)"
             >
               <UIcon
                 :name="state.f >= s.f && state.f < (studio.sections.value[i + 1]?.f ?? 1)

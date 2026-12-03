@@ -2,15 +2,11 @@
 /**
  * Everything about capturing a take, in the order you actually need it: grant
  * the microphone, see which one is live and how loud you are, then the
- * transport.
- *
- * The permission is asked for *here*, in the focused window, even though the
- * presentation window is the one that records. A prompt raised by a window
- * sitting behind this one is a prompt nobody sees.
+ * transport. It all happens in this window: there is no second one to open.
  */
 const transport = useTransport()
 const mic = useMicrophone()
-const { state, connected, presenterProblem, level, dbfs, recording, paused, armed, busy, uploading } = transport
+const { state, level, dbfs, recording, paused, armed, busy, uploading } = transport
 
 const selectedDevice = computed({
   get: () => state.value.deviceId ?? undefined,
@@ -25,10 +21,10 @@ const currentLabel = computed(() =>
   mic.devices.value.find(d => d.id === state.value.deviceId)?.label ?? null,
 )
 
-/** Ask here, then hand the chosen device to the window that records. */
+/** Ask for the microphone and open it, here. */
 async function open() {
   const ok = await mic.request()
-  if (ok) transport.armMic(mic.devices.value[0]?.id ?? null)
+  if (ok) await transport.armMic(null)
 }
 
 /**
@@ -62,35 +58,8 @@ watch(() => level.value.rms, (v) => {
 
 <template>
   <div class="shrink-0 rounded-lg border border-score-grid bg-score-stave overflow-hidden">
-    <!-- Setup in the order it has to happen. Only the next step due is a filled
-         button, so the panel always says what to do now: the presentation, then
-         the microphone, then Grabar. -->
-    <div class="p-3 border-b border-score-grid">
-      <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
-        <span class="flex items-center gap-1.5"><UIcon name="i-lucide-monitor" class="size-3.5" />Presentación</span>
-        <span :class="connected ? 'text-[var(--color-voice-glaucon)]' : ''">{{ connected ? 'abierta' : 'sin abrir' }}</span>
-      </div>
-      <template v-if="!connected">
-        <UButton block size="sm" color="neutral" variant="solid" icon="i-lucide-external-link" @click="transport.openPresenter()">
-          {{ presenterProblem ? 'Abrir de nuevo la presentación' : 'Abrir presentación' }}
-        </UButton>
-        <p v-if="presenterProblem === 'vieja'" class="flex gap-1.5 text-[12px] text-warning mt-2">
-          <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
-          <span>La presentación abierta es de antes de actualizar el estudio. Ábrela de nuevo para poder grabar.</span>
-        </p>
-        <p v-else-if="presenterProblem === 'callada'" class="flex gap-1.5 text-[12px] text-warning mt-2">
-          <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
-          <span>La presentación dejó de responder: se cerró, o está minimizada o tapada por otra ventana. Ponla a la vista o ábrela de nuevo.</span>
-        </p>
-        <p v-else class="text-[12px] text-score-dim mt-2">
-          Es la ventana desde la que lees. Ponla en la pantalla que vas a mirar.
-        </p>
-      </template>
-      <p v-else class="text-[12px] text-score-dim">
-        El texto sigue al párrafo que elijas en la lista.
-      </p>
-    </div>
-
+    <!-- Setup in the order it has to happen: the microphone, then Grabar.
+         Where you read from is this window: the list, or the reading mode. -->
     <!-- microphone -->
     <div class="p-3 border-b border-score-grid">
       <div class="flex items-center justify-between text-[12px] text-score-dim mb-2">
@@ -108,19 +77,16 @@ watch(() => level.value.rms, (v) => {
           block
           size="sm"
           color="neutral"
-          :variant="connected ? 'solid' : 'subtle'"
+          variant="solid"
           icon="i-lucide-mic"
           :loading="mic.asking.value"
-          :disabled="!connected || mic.asking.value"
+          :disabled="mic.asking.value"
           @click="open"
         >Abrir el micrófono</UButton>
 
         <p v-if="mic.problem.value" class="flex gap-1.5 text-[11px] text-[var(--color-voice-zenon)] mt-2">
           <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0 mt-0.5" />
           <span>{{ mic.problem.value }}</span>
-        </p>
-        <p v-else-if="!connected" class="text-[12px] text-score-dim mt-2">
-          Después de abrir la presentación.
         </p>
         <p v-else class="text-[12px] text-score-dim mt-2">
           Chrome pedirá el permiso en esta ventana. Si usas audífonos Bluetooth, elige el micrófono del computador.
@@ -191,17 +157,17 @@ watch(() => level.value.rms, (v) => {
           class="!text-score-on font-semibold"
           :style="{ background: 'var(--color-voice-zenon)' }"
           :loading="uploading"
-          :disabled="!connected || !armed || uploading"
+          :disabled="!armed || uploading"
           @click="transport.startTake()"
         >
           Grabar
           <template #trailing><UKbd value="R" /></template>
         </UButton>
         <p v-if="!armed" class="text-[12px] text-score-dim">
-          Se activa con la presentación y el micrófono abiertos.
+          Se activa con el micrófono abierto.
         </p>
         <p v-else class="text-[12px] text-score-dim">
-          Graba el párrafo elegido. Solo se graba tu voz; el video sale del texto al renderizar.
+          Graba el párrafo elegido. Lee desde la lista o en el modo lectura (<b>F</b>), a pantalla completa. Solo se graba tu voz.
         </p>
       </div>
 

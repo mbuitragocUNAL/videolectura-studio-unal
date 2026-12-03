@@ -3,8 +3,9 @@
 Las decisiones de diseño, con su porqué. Para empezar a usarlo, ver el
 [README](../README.md).
 
-Un estudio local para grabar video-lecturas académicas: teleprompter, ventana de
-presentación que se graba a sí misma, montaje por tomas y render con ffmpeg.
+Un estudio local para grabar video-lecturas académicas: se graba la voz párrafo
+por párrafo desde una sola ventana (con un modo lectura que sigue la voz),
+montaje por tomas y render con ffmpeg a partir del texto compuesto.
 
 Un binario de Go sirve la API y la interfaz; la interfaz es Nuxt 4 compilada
 dentro de la imagen. En producción **no corre Node**.
@@ -43,13 +44,15 @@ tienes que borrar la mala. Acompasar la voz a una tira en movimiento es
 lo que hacía esto difícil: obligaba a acertar a la primera durante media hora
 seguida, y cualquier tropiezo desalineaba todo lo que venía detrás.
 
-1. «Abrir presentación» (en el panel de grabación) y acomodar esa ventana donde
-   la vayas a leer: ya no se graba, el video lo dibuja el render. Ponte los audífonos: las citas
+1. «Abrir el micrófono» en el panel de grabación. Se lee desde la consola: la
+   lista de párrafos o el modo lectura (`F`). Antes había una segunda ventana,
+   la presentación, que tenía el micrófono y la página del libro; se fue porque
+   la consola no podía saber si seguía abierta, despierta o actualizada, y
+   Grabar acababa en una ventana que nadie escuchaba. Ponte los audífonos: las citas
    suenan por ellos y el micrófono no las capta, así que quedan como silencio
    limpio del largo exacto.
 2. La consola lista **los 79 párrafos** con una marca en los que ya están
-   grabados. Eliges uno —con `Av Pág` / `Re Pág`, o pulsando en él— y la página
-   se coloca sola. El elegido va iluminado: eso es lo que lees, y donde paras.
+   grabados. Eliges uno —con `Av Pág` / `Re Pág`, o pulsando en él—. El elegido va iluminado: eso es lo que lees, y donde paras.
 3. `R`, o el botón de grabar de ese párrafo. Lees, `S`. Solo se graba el
    micrófono: el video se compone del texto al renderizar, así que no hay
    pantalla que compartir ni nada que recortar.
@@ -100,11 +103,9 @@ Cada toma se sube sola con sus citas, su envolvente y la traza del scroll.
 | `P` | volver a sonarla |
 | `Esc` | cortarla |
 | `Av Pág` / `Re Pág` | el siguiente párrafo / el anterior |
-| `espacio` | correr / pausar el scroll a mano (aparte de «sigue tu voz», que lo mueve solo al grabar) |
-| `↑` `↓` | velocidad de ese scroll a mano ±1 px/s |
-| `←` `→` | una línea atrás / adelante (con `shift`, diez) |
-| | La línea que lees va al 40% de la pantalla, no arriba del todo. |
-| `L` / `A` | lámina / flecha |
+| `F` / `Esc` | abrir / cerrar el modo lectura (sigue la voz; la línea que lees va al 40 % de la pantalla) |
+| `L` | la figura con su pie, para grabar el pie aparte |
+| `D` / `M` | descartar la toma / silenciar el micrófono |
 
 La regla de arriba de la partitura es una barra de arrastre: al pasar por
 encima dice en qué línea caería el cursor, y arrastrando lo dejas ahí. Es la
@@ -179,7 +180,7 @@ donde ocurre:
 - **Primera mención (2.d):** la figura entera, con su pie y nada más, y el pie
   se lee en voz alta. Es una toma propia: en la lista de párrafos aparece una
   fila con el nombre de la figura justo después del párrafo que la nombra, con
-  su botón de grabar. `L` la muestra en la presentación; se lee el pie y se
+  su botón de grabar. `L` la muestra en el modo lectura; se lee el pie y se
   para. Si no se graba, el render la deja igual tres segundos en silencio, para
   que no falte.
 - **Las siguientes (2.e):** la figura otra vez, **sin pie**, dos o tres segundos
@@ -450,7 +451,7 @@ derecha, sin pie, con el texto a la izquierda en la columna angosta, a la misma
 letra que en el resto del video (ver «El pasaje se compone de nuevo»). La parte
 de la pantalla para la figura la da `ancho_figura` (0,38 por defecto).
 
-La ventana de presentación no la muestra mientras se graba: la dibuja el render.
+El modo lectura no la muestra mientras se graba: la dibuja el render.
 En la lista de párrafos, una etiqueta «Figura N fija» dice en cuáles va a estar.
 
 Los párrafos que hablan de una figura sin nombrarla («A la izquierda
@@ -473,9 +474,8 @@ leerlo, en la misma toma, después del pie.
 No hace falta grabar el pie aparte: se puede leer dentro de la toma del
 párrafo: se sigue leyendo hasta el final de la frase que nombra la figura y
 ahí se lee el pie. No hay que buscarlo en la página: la consola lo pone dentro
-del párrafo, en ese punto, y la presentación lo muestra en una columna a la
-derecha (con la figura y las últimas palabras antes de la pausa) mientras ese
-párrafo está elegido. Esa columna no se graba: la toma es solo audio. Al renderizar, el estudio pasa
+del párrafo, en ese punto, y el modo lectura también, con la figura. La toma es
+solo audio. Al renderizar, el estudio pasa
 por Whisper todas las tomas (con el texto compuesto, que corre línea por línea;
 con las páginas, solo las que tienen una figura en medio) (`preparar/alinear.py`,
 modelo `STUDIO_WHISPER_MODEL`, «small» por defecto; como contexto solo le da

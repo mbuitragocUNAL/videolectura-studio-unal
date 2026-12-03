@@ -1,76 +1,116 @@
 /**
- * The transport: what the console sends to the presentation window, and the
- * state it mirrors back.
+ * The transport: the microphone, the recorder, the 3·2·1, the quotes, and the
+ * progress through the paragraph being read — all in the console.
  *
- * Three rules from the way the reading actually works drive the design:
+ * It used to drive a second window, the presentation, which owned the
+ * microphone and the recording clock and showed the book page. That window was
+ * the picture in the video back when the studio recorded the screen; once the
+ * video came from the typeset text it was only the place the reader read
+ * from, and it cost more than it gave. Commands went over a BroadcastChannel
+ * to a window that could be closed, frozen behind another one (Chrome slows a
+ * hidden page to a crawl), or left over from before an update, and the console
+ * could not tell: Grabar did nothing, the countdown played somewhere nobody
+ * was looking, and the keyboard focus fought between the two. Now there is one
+ * window. The reader reads from the paragraph list or from the reading mode
+ * (ReadingView), and /presentador only mirrors it on a second screen, if
+ * wanted, without taking part in a take.
  *
- *  - Quotes are sequential, and the Socrates/Glaucón exchanges are single
- *    dialogues. One keypress fires a whole group back to back, and while a
- *    chain is playing no other chain is allowed, so quotes can never overlap.
- *  - The page never moves on its own. A quote used to pull the scroll along
- *    with it, which suited one long take over a whole dialogue; with a take
- *    per paragraph it slid the sentence being spoken out from under the
- *    reader. `espacio` still runs the scroll by hand.
- *  - The presentation window owns the recording clock. It stamps cues, levels
- *    and the scroll trace against recorded time, which is the only timeline
- *    that survives a pause. The console never times anything itself.
+ * The rules that shaped the transport still hold:
+ *
+ *  - One quote per paragraph, fired with N, never overlapping another, with
+ *    the microphone muted under it so the take carries clean silence there.
+ *  - The recording clock is recorded time, which stops on pause. Cues, levels
+ *    and the trace are stamped against it, the only timeline that survives a
+ *    pause.
+ *  - A capture belongs to its recorder (see Capture): a take started while the
+ *    last one is still flushing can never receive its bytes.
  */
 
 export type Phase = 'idle' | 'armed' | 'recording' | 'paused'
 
 export interface AudioDevice { id: string; label: string }
 
-export interface PresenterState {
+export interface TransportState {
+  /** Where the chosen paragraph starts, as a fraction of the reading (the montage's playhead). */
   f: number
-  /** How much of the strip one screen shows, as a fraction. */
-  viewport: number
-  /** Where down the screen the reader's eye sits, 0..1. */
-  anchor: number
-  running: boolean
-  speed: number
+  /** Whether the figure is shown whole with its caption, to record the caption apart (L). */
   plate: boolean
   phase: Phase
   muted: boolean
+  /** Seconds of the take recorded so far; stops on pause. */
   recorded: number
   deviceId: string | null
   devices: AudioDevice[]
-  window: { w: number; h: number; dpr: number } | null
-  /** The build the presentation was loaded from; absent in pages from before it was reported. */
-  build?: string
 }
 
-const CHANNEL = 'estoc-studio'
+/** How to follow the paragraph being recorded (usePace.followOf). */
+export interface Follow {
+  from: number
+  to: number
+  pageWords: number
+  pauses: { at: number; length: number }[]
+  rate: number
+  threshold: number
+}
 
-/**
- * The channel, the preloaded clips and the chain timer are module state on
- * purpose: they are one connection to one presentation window, shared by every
- * component that asks for the transport.
- *
- * Holding them inside the composable gave each caller its own closure — the
- * console opened a channel, the record panel got a null one, and every button
- * it sent through quietly did nothing.
+/** The second-screen mirror (/presentador) listens here; it never sends anything back. */
+const MIRROR = 'estoc-studio-espejo'
+
+/*
+ * Module state on purpose: one microphone, one recorder, one chain of quotes,
+ * shared by every component that asks for the transport. Holding them inside
+ * the composable gave each caller its own closure, and buttons in one panel
+ * quietly drove nothing.
  */
-let channel: BroadcastChannel | null = null
 let chainTimer: ReturnType<typeof setTimeout> | null = null
 // True while the microphone was muted by a playing quote rather than by the
 // reader, so stopping the quote knows to put it back.
 let mutedForQuote = false
+let micStream: MediaStream | null = null
+let meter: { ctx: AudioContext; timer: ReturnType<typeof setInterval> } | null = null
+let mirror: BroadcastChannel | null = null
+let mirrorTimer: ReturnType<typeof setInterval> | null = null
+let countdownTimer: ReturnType<typeof setTimeout> | null = null
+let countdownCancelled = false
+let lastTick = 0
 
 /**
- * The clips, keyed by the quote they belong to and built on demand.
+ * Everything one take accumulates, owned by the recorder that produces it.
  *
- * They used to be an array built once inside connect(), indexed positionally
- * against studio.quotes. The console calls connect() before the reading has
- * finished loading, so quotes was still empty and the array was built with
- * nothing in it — and playGroup, finding no audio at an index, skipped every
- * clip in silence. Pressing N walked the whole group, fired no sound, and left
- * the counter at 0/19 with nothing to say it had failed.
- *
- * Keyed and lazy, there is no moment at which the map can be wrong: a clip is
- * created the first time it is asked for, whenever the reading arrived.
+ * These used to be shared and cleared when a take started. That is a race:
+ * MediaRecorder fires its last `dataavailable` and its `onstop` after stop()
+ * returns, so a take begun in that gap had the old recorder's trailing chunks
+ * land in its array, and what reached the disk was a WebM with a foreign
+ * block in front of its header. A capture now belongs to its recorder.
+ */
+interface Capture {
+  recorder: MediaRecorder
+  chunks: Blob[]
+  cues: { quote: string; at: number }[]
+  levels: { t: number; r: number }[]
+  /** Moments the microphone hit full scale (clipping), at least 0.3 s apart. */
+  clips: number
+  lastClip: number
+  trace: { t: number; f: number }[]
+  /** Milliseconds banked before the current segment: the clock stops on pause. */
+  recordedMs: number
+  segmentStart: number
+  /** Set when the take was thrown away: the recorder still stops, its bytes never reach the disk. */
+  discarded: boolean
+  /** Which paragraph (or figure) it reads, fixed when it starts. */
+  paragraph: number
+  plate: boolean
+  figure: string
+  from: number
+}
+let capture: Capture | null = null
+
+/**
+ * The clips, keyed by the quote they belong to and built on demand, so there
+ * is no moment at which the map can be wrong: a clip is created the first
+ * time it is asked for, whenever the reading arrived.
  */
 const audios = new Map<string, HTMLAudioElement>()
-
 function clipAudio(id: string) {
   let audio = audios.get(id)
   if (!audio) {
@@ -81,178 +121,236 @@ function clipAudio(id: string) {
   return audio
 }
 
+const COUNTDOWN = 3
+
 export const useTransport = () => {
   const studio = useStudio()
 
-  const state = useState<PresenterState>('presenter', () => ({
-    f: 0, viewport: 0, anchor: 0.4, running: false, speed: 18, plate: false,
-    phase: 'idle', muted: false, recorded: 0,
-    deviceId: null, devices: [], window: null,
+  const state = useState<TransportState>('transport', () => ({
+    f: 0, plate: false, phase: 'idle', muted: false, recorded: 0, deviceId: null, devices: [],
   }))
 
-  const connected = useState('presenter-connected', () => false)
-  /**
-   * Why the presentation is not connected any more, when it was: it stopped
-   * answering (closed, or hidden long enough that Chrome slowed it to a
-   * crawl), or it is a page from before the studio was updated. Without this
-   * the console said «abierta» forever after the first message, and Grabar
-   * sent its command to a window that was no longer listening.
-   */
-  const presenterProblem = useState<'callada' | 'vieja' | null>('presenter-problem', () => null)
   const nextQuote = useState('next-quote', () => 0)
   const playing = useState('chain-playing', () => false)
   const playingQuote = useState('chain-quote', () => -1)
   const level = useState('mic-level', () => ({ rms: 0, peak: 0 }))
   const notice = useState<string | null>('transport-notice', () => null)
   const uploading = useState('uploading', () => false)
-  const takeFrom = useState('take-from', () => 0)
-  /**
-   * The 3·2·1 the presenter counts out loud before a single frame records.
-   * `null` means no count is running; the presentation window owns it, the
-   * console only mirrors it so the operator sees the same number on both.
-   */
+  /** The 3·2·1 before a take; null when no count is running. */
   const countdown = useState<number | null>('countdown', () => null)
 
   /**
-   * Which paragraph the next take reads.
-   *
-   * Explicit, not worked out from the scroll. At the top of the strip the page
-   * cannot scroll far enough to put the first paragraphs under the eye line,
-   * so the reported position clamps and lands on the third — which made the
-   * first two impossible to select at all.
+   * Which paragraph the next take reads. Explicit, chosen in the list or with
+   * Av Pág / Re Pág; nothing is worked out from where a page is scrolled.
    */
   const paragraph = useState('paragraph', () => 0)
-
-  /** Whether the next take shows the lámina rather than the page. */
+  /** Whether the next take shows the figure with its caption rather than the page. */
   const plate = useState('take-is-plate', () => false)
   /** Which figure, when the take shows one. Empty for lectura 07's lámina. */
   const figure = useState('take-figure', () => '')
 
-  /** The presentation reports 10 times a second; 3 s of silence means it is gone or frozen. */
-  let lastState = 0
-  let watchdog: ReturnType<typeof setInterval> | null = null
-  const build = useRuntimeConfig().app.buildId
+  /** Whether the reading mode (the paragraph full screen) is open. */
+  const readingMode = useState('reading-mode', () => false)
+  /**
+   * Words said so far in the take, captions read inside the paragraph
+   * included. It moves only while the microphone hears voice (or a quote is
+   * playing), at your measured pace: the reading mode scrolls by it and the
+   * take's trace is stamped from it.
+   */
+  const said = useState('said', () => 0)
+  const follow = useState<Follow | null>('follow', () => null)
+
+  /* ---------- lifecycle ---------- */
 
   function connect() {
-    if (channel || typeof window === 'undefined') return
-    channel = new BroadcastChannel(CHANNEL)
-    watchdog = setInterval(() => {
-      if (connected.value && Date.now() - lastState > 3000) {
-        connected.value = false
-        presenterProblem.value = 'callada'
-        // Its last report no longer holds: the microphone it had open is not
-        // a microphone this console can record with.
-        state.value.phase = 'idle'
-        countdown.value = null
-      }
-    }, 1000)
-    channel.onmessage = (e) => {
-      const m = e.data
-      if (!m) return
-      switch (m.type) {
-        case 'state':
-          lastState = Date.now()
-          Object.assign(state.value, m.state)
-          // A presentation opened before the studio was rebuilt speaks an
-          // older protocol: it has to be reopened, not trusted.
-          if (m.state.build && build && m.state.build !== build) {
-            connected.value = false
-            presenterProblem.value = 'vieja'
-            break
-          }
-          connected.value = true
-          presenterProblem.value = null
-          break
-        case 'level':
-          level.value = { rms: m.rms, peak: m.peak }
-          break
-        case 'countdown':
-          // Mirror the number, and grab the keyboard back: if the
-          // presentation window has the focus, r/s would otherwise fall on
-          // deaf ears for the whole take.
-          countdown.value = m.n
-          if (typeof window !== 'undefined') window.focus()
-          break
-        case 'countdown-cancelled':
-          countdown.value = null
-          notice.value = 'Toma cancelada antes de empezar: no se grabó nada.'
-          break
-        case 'recording-started':
-          countdown.value = null
-          takeFrom.value = m.from ?? state.value.f
-          // The scroll is deliberately *not* started here. A take is one
-          // screenful read against a still page: matching your voice to a
-          // moving strip is the thing that made this hard, and the montage
-          // concatenates the takes anyway. Press space if you want it moving.
-          break
-        case 'recording-stopped':
-          void upload(m)
-          break
-        case 'recording-discarded':
-          notice.value = 'Toma descartada. Vuelve a grabar cuando quieras.'
-          break
-        case 'key':
-          // A shortcut pressed in the presentation window, if the focus is
-          // there. Replay it here as a real keydown so the
-          // console's one handler decides what it means — the presentation
-          // never has to know what R or S do, only that they belong here.
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new KeyboardEvent('keydown', {
-              key: m.key, shiftKey: !!m.shiftKey, bubbles: true, cancelable: true,
-            }))
-          }
-          break
-        case 'error':
-          countdown.value = null
-          notice.value = m.message
-          break
-      }
-    }
-    // Warm the clips so a cue fires without a fetch in between. This waits for
-    // the reading rather than assuming it has arrived, which is the mistake
-    // that used to leave the console mute.
+    if (typeof window === 'undefined') return
+    // Warm the clips so a cue fires without a fetch in between. This waits
+    // for the reading rather than assuming it has arrived.
     watch(studio.quotes, (quotes) => {
       for (const q of quotes) clipAudio(q.clip)
     }, { immediate: true })
+    if (!mirror) {
+      mirror = new BroadcastChannel(MIRROR)
+      mirrorTimer = setInterval(postMirror, 100)
+    }
   }
 
   function disconnect() {
-    if (watchdog) clearInterval(watchdog)
-    watchdog = null
-    channel?.close()
-    channel = null
+    stopTake()
+    releaseMic()
+    if (mirrorTimer) clearInterval(mirrorTimer)
+    mirrorTimer = null
+    mirror?.close()
+    mirror = null
   }
 
-  function send(command: string, value?: unknown) {
-    channel?.postMessage({ to: 'presenter', command, value })
+  /** What a second screen needs to show what the reading mode shows. Plain values only: it is cloned. */
+  function postMirror() {
+    try {
+      mirror?.postMessage({
+        paragraph: paragraph.value,
+        said: said.value,
+        phase: state.value.phase,
+        countdown: countdown.value,
+        recorded: state.value.recorded,
+        plate: state.value.plate,
+        figure: figure.value,
+        followVoice: !!follow.value,
+      })
+    } catch { /* a mirror that cannot be told is not worth stopping for */ }
   }
 
-  function openPresenter() {
-    window.open('/presentador', 'presentador', 'width=1024,height=576,left=0,top=140')
+  function openMirror() {
+    window.open('/presentador', 'presentador', 'width=1024,height=640,left=0,top=140')
   }
 
   /* ---------- microphone ---------- */
 
-  const armMic = (id?: string | null) => send('arm', id ?? state.value.deviceId)
-  const refreshDevices = () => send('devices')
-  const toggleMute = () => send('mute', !state.value.muted)
+  async function listDevices() {
+    const all = await navigator.mediaDevices.enumerateDevices()
+    state.value.devices = all
+      .filter(d => d.kind === 'audioinput')
+      .map(d => ({ id: d.deviceId, label: d.label || 'Micrófono sin nombre' }))
+  }
+
+  /**
+   * Open the microphone and start metering, without recording anything: you
+   * see which device is live and watch your own level before a take. The
+   * prompt, if Chrome raises one, is in this window, where you clicked.
+   */
+  async function armMic(id?: string | null) {
+    if (state.value.phase === 'recording' || state.value.phase === 'paused') return
+    try {
+      releaseMic()
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          // The browser's cleanup pumps the noise floor between sentences and
+          // fights the mix in post.
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          ...(id ? { deviceId: { exact: id } } : {}),
+        },
+      })
+      state.value.deviceId = micStream.getAudioTracks()[0]?.getSettings().deviceId ?? id ?? null
+      applyMute()
+      startMeter(micStream)
+      state.value.phase = 'armed'
+      // Labels are only exposed once permission has been granted.
+      await listDevices()
+    } catch (err) {
+      state.value.phase = 'idle'
+      notice.value = explainMediaError(err)
+    }
+  }
+
+  function releaseMic() {
+    stopMeter()
+    micStream?.getTracks().forEach(t => t.stop())
+    micStream = null
+    if (state.value.phase === 'armed') state.value.phase = 'idle'
+  }
+
+  const refreshDevices = () => void listDevices()
+
+  function applyMute() {
+    micStream?.getAudioTracks().forEach((t) => { t.enabled = !state.value.muted })
+  }
+  function setMuted(on: boolean) {
+    state.value.muted = on
+    applyMute()
+  }
+  const toggleMute = () => setMuted(!state.value.muted)
+
+  /** Seconds of actual recording so far. */
+  function recordedSeconds() {
+    if (!capture) return 0
+    const live = state.value.phase === 'recording' ? performance.now() - capture.segmentStart : 0
+    return (capture.recordedMs + live) / 1000
+  }
+
+  /** Words of the page read after `n` words said: captions read inside the paragraph are not on the page. */
+  function pageWordsAt(n: number, f: Follow) {
+    let out = n
+    for (const p of f.pauses) {
+      if (n <= p.at) break
+      out -= Math.min(n - p.at, p.length)
+    }
+    return Math.min(out, f.pageWords)
+  }
+
+  /** Where in the reading the voice has got to, as a fraction (the take's trace). */
+  function positionNow() {
+    const f = follow.value
+    if (!f || !f.pageWords) return capture?.from ?? state.value.f
+    return f.from + (f.to - f.from) * (pageWordsAt(said.value, f) / f.pageWords)
+  }
+
+  function startMeter(stream: MediaStream) {
+    stopMeter()
+    const ctx = new AudioContext()
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 2048
+    ctx.createMediaStreamSource(stream).connect(analyser)
+    const data = new Float32Array(analyser.fftSize)
+    lastTick = performance.now()
+
+    // 20 Hz: enough to watch levels, and the rate Take.levels has always had,
+    // which is what usePace measures the reader's pace on.
+    const timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(data)
+      let sum = 0
+      let peak = 0
+      for (const v of data) {
+        sum += v * v
+        const a = Math.abs(v)
+        if (a > peak) peak = a
+      }
+      const muted = state.value.muted
+      const rms = muted ? 0 : Math.sqrt(sum / data.length)
+      level.value = { rms, peak: muted ? 0 : peak }
+
+      const now = performance.now()
+      const f = follow.value
+      // The voice moves the reading on; silence does not. A quote playing
+      // (the mic is muted under it) counts as voice: its words are read too.
+      if (state.value.phase === 'recording' && f && (muted || rms > f.threshold)) {
+        said.value += Math.min(0.2, (now - lastTick) / 1000) * f.rate
+      }
+      lastTick = now
+
+      if (state.value.phase === 'recording' && capture) {
+        const t = recordedSeconds()
+        state.value.recorded = t
+        capture.levels.push({ t, r: Math.round(rms * 1000) / 1000 })
+        // Full scale is distortion no render can take out: count it, so the
+        // console can say which takes to lower the input for and repeat.
+        if (!muted && peak >= 0.98 && t - capture.lastClip > 0.3) {
+          capture.clips++
+          capture.lastClip = t
+        }
+        capture.trace.push({ t, f: Math.round(positionNow() * 1e5) / 1e5 })
+      }
+    }, 50)
+
+    meter = { ctx, timer }
+  }
+
+  function stopMeter() {
+    if (!meter) return
+    clearInterval(meter.timer)
+    void meter.ctx.close()
+    meter = null
+    level.value = { rms: 0, peak: 0 }
+  }
 
   /* ---------- quotes ---------- */
 
   const indexOf = (id: string) => studio.quotes.value.findIndex(q => q.clip === id)
 
   /**
-   * Sound one quote, and only that one.
-   *
-   * It used to fire the whole exchange: one keypress played Sócrates, then
-   * Glaucón, then Sócrates again, because a take was one long pass over the
-   * whole dialogue. A take is now one paragraph and a paragraph is one turn,
-   * so chaining plays four clips into a recording that wanted one — and left
-   * no way back to the turn you meant, since the chain had already walked
-   * past it.
-   *
-   * What decides which clip sounds is the paragraph you are on, so pressing
-   * it again simply plays it again.
+   * Sound one quote, and only that one: a take is one paragraph and a
+   * paragraph is one turn. Pressing it again simply plays it again.
    */
   function playQuote(clip: string) {
     if (playing.value) return
@@ -263,128 +361,207 @@ export const useTransport = () => {
     playing.value = true
     playingQuote.value = i
 
-    // While the synthetic voice speaks over a live take, mute the microphone
-    // so the recording carries clean silence under it — the same thing the
-    // reader used to do by hand, and the thing the takes that sound right all
-    // did. Without it the mic's room tone bleeds under the quote and the mix
-    // comes out wrong. The reader's own mute setting is remembered (the flag)
-    // and put back when the quote ends or is stopped, so a take already muted
-    // by hand stays muted.
+    // Mute the microphone under the synthetic voice so the take carries clean
+    // silence there; the reader's own mute setting is put back afterwards.
     if (recording.value && !state.value.muted) {
       mutedForQuote = true
-      send('mute', true)
+      setMuted(true)
     }
 
     audio.onended = () => {
       playing.value = false
       playingQuote.value = -1
-      if (mutedForQuote) { mutedForQuote = false; send('mute', false) }
+      if (mutedForQuote) { mutedForQuote = false; setMuted(false) }
     }
     audio.currentTime = 0
     audio.play().catch((err) => {
       notice.value = `No pude sonar «${clip}»: ${err?.message ?? err}`
       stopChain()
     })
-    // The presenter stamps it; only it knows how much has actually recorded.
-    send('mark', clip)
+    markCue(clip)
     if (i >= nextQuote.value) nextQuote.value = i + 1
+  }
+
+  /** A quote fired: stamp it against recorded time, not wall time. */
+  function markCue(quote: string) {
+    if (state.value.phase !== 'recording' || !capture) return
+    const at = recordedSeconds()
+    const existing = capture.cues.find(c => c.quote === quote)
+    if (existing) existing.at = at
+    else capture.cues.push({ quote, at })
   }
 
   /** The quote of the paragraph being recorded — what N sounds. */
   const currentQuote = computed(() => studio.quoteOfParagraph(paragraph.value))
 
   /**
-   * Nothing happens on a paragraph with no quote in it.
-   *
-   * Falling back to "the next one still unplayed" would be worse than a dead
-   * key: a stray press while reading narration would stamp a cue into that
-   * take, and the render would drop a character's line into the middle of a
-   * paragraph they have nothing to do with.
+   * Nothing happens on a paragraph with no quote in it: a stray press while
+   * reading narration would stamp a cue into that take, and the render would
+   * drop a character's line into the middle of it.
    */
   function playNext() {
     const here = currentQuote.value
     if (here) playQuote(here.clip)
   }
-
   /** Play this paragraph's quote again — the way back to the turn you fluffed. */
-  function replayPrevious() {
-    const here = currentQuote.value
-    if (here) playQuote(here.clip)
-  }
+  const replayPrevious = playNext
 
   function stopChain() {
     if (chainTimer) clearTimeout(chainTimer)
     audios.forEach((a) => { a.pause(); a.onended = null })
     playing.value = false
     playingQuote.value = -1
-    // Cutting the quote early still has to hand the microphone back if the
-    // quote was the one that muted it.
-    if (mutedForQuote) { mutedForQuote = false; send('mute', false) }
-    send('release')
+    if (mutedForQuote) { mutedForQuote = false; setMuted(false) }
   }
 
   /* ---------- recording ---------- */
 
-  const startTake = () => {
-    if (state.value.phase === 'recording' || state.value.phase === 'paused') return
-    notice.value = null
-    send('record')
-    // The presentation answers with the first number of the count within a
-    // moment. Silence means nothing is listening: say so rather than nothing.
-    setTimeout(() => {
-      if (countdown.value === null && state.value.phase !== 'recording' && state.value.phase !== 'paused') {
-        notice.value = 'La presentación no respondió a Grabar. Puede estar cerrada, minimizada o tapada por otra ventana: ponla a la vista o ábrela de nuevo desde el panel de grabación.'
+  function supportedType() {
+    return ['audio/webm;codecs=opus', 'audio/webm']
+      .find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+  }
+
+  /** Count 3·2·1 on screen. True when it reaches zero, false if cancelled (Esc). */
+  function runCountdown(): Promise<boolean> {
+    countdownCancelled = false
+    return new Promise((resolve) => {
+      let n = COUNTDOWN
+      const tick = () => {
+        if (countdownCancelled) {
+          countdown.value = null
+          resolve(false)
+          return
+        }
+        countdown.value = n
+        if (n === 0) { resolve(true); return }
+        n -= 1
+        countdownTimer = setTimeout(tick, 1000)
       }
-    }, 2000)
+      tick()
+    })
   }
+
   /** Stop the 3·2·1 before anything is recorded. */
-  const cancelCountdown = () => send('cancel-countdown')
-  const pauseTake = () => send('pause')
-  const resumeTake = () => send('resume')
-  const stopTake = () => { stopChain(); send('stop') }
-  /** Throw the running take away without saving it, and stay armed to re-read. */
-  const discardTake = () => { stopChain(); send('discard') }
-
-  interface StoppedPayload {
-    blob: Blob
-    to: number
-    duration: number
-    cues: { quote: string; at: number }[]
-    levels: { t: number; r: number }[]
-    trace: { t: number; f: number }[]
-    clips?: number
+  function cancelCountdown() {
+    if (countdown.value === null || countdown.value === 0) return
+    countdownCancelled = true
+    if (countdownTimer) clearTimeout(countdownTimer)
+    countdown.value = null
+    notice.value = 'Toma cancelada antes de empezar: no se grabó nada.'
   }
 
-  async function upload(payload: StoppedPayload) {
-    if (!payload.blob || payload.duration < 0.5) {
+  async function startTake() {
+    // The guard that stops an impatient second press from spawning a second take.
+    if (state.value.phase === 'recording' || state.value.phase === 'paused' || countdown.value !== null) return
+    notice.value = null
+    if (!micStream) await armMic(state.value.deviceId)
+    if (!micStream) return
+    // Count down first, so the reader starts on one and the take has no dead
+    // air or fumbling at its head.
+    if (!await runCountdown()) return
+    try {
+      const recorder = new MediaRecorder(
+        new MediaStream(micStream.getAudioTracks()),
+        { mimeType: supportedType(), audioBitsPerSecond: 160_000 },
+      )
+      const take: Capture = {
+        recorder, chunks: [], cues: [], levels: [], trace: [], recordedMs: 0,
+        segmentStart: 0, discarded: false, clips: 0, lastClip: -1,
+        paragraph: paragraph.value, plate: plate.value, figure: plate.value ? figure.value : '',
+        from: follow.value?.from ?? state.value.f,
+      }
+      // The handlers close over this take, so a recorder that is still
+      // flushing writes into its own buffers however long it takes.
+      recorder.ondataavailable = e => { if (e.data.size) take.chunks.push(e.data) }
+      recorder.onstop = () => void finish(take)
+      capture = take
+      said.value = 0
+      recorder.start(1000)
+      take.segmentStart = performance.now()
+      state.value.recorded = 0
+      state.value.phase = 'recording'
+    } catch (err) {
+      state.value.phase = micStream ? 'armed' : 'idle'
+      notice.value = explainMediaError(err)
+    } finally {
+      countdown.value = null
+    }
+  }
+
+  function pauseTake() {
+    if (state.value.phase !== 'recording' || !capture) return
+    capture.recorder.pause()
+    capture.recordedMs += performance.now() - capture.segmentStart
+    state.value.phase = 'paused'
+  }
+
+  function resumeTake() {
+    if (state.value.phase !== 'paused' || !capture) return
+    capture.recorder.resume()
+    capture.segmentStart = performance.now()
+    state.value.phase = 'recording'
+  }
+
+  function stopTake() {
+    stopChain()
+    if (state.value.phase !== 'recording' && state.value.phase !== 'paused') return
+    if (state.value.phase === 'recording' && capture) {
+      capture.recordedMs += performance.now() - capture.segmentStart
+    }
+    capture?.recorder.stop()
+    state.value.phase = micStream ? 'armed' : 'idle'
+  }
+
+  /** Throw the running take away without saving it, and stay armed to re-read. */
+  function discardTake() {
+    stopChain()
+    if (state.value.phase !== 'recording' && state.value.phase !== 'paused') return
+    if (capture) capture.discarded = true
+    capture?.recorder.stop()
+    state.value.phase = micStream ? 'armed' : 'idle'
+    notice.value = 'Toma descartada. Vuelve a grabar cuando quieras.'
+  }
+
+  async function finish(take: Capture) {
+    if (take.discarded) return
+    const blob = new Blob(take.chunks, { type: take.chunks[0]?.type ?? 'audio/webm' })
+    const duration = take.recordedMs / 1000
+    if (duration < 0.5) {
       notice.value = 'La toma duró menos de un segundo; no la guardé.'
       return
     }
-    const label = plate.value ? studio.figureName(figure.value) : labelOf(paragraph.value)
+    // A WebM begins with the EBML header, 1A 45 DF A3. If this one does not,
+    // say so now rather than after the next half hour of reading; it is
+    // uploaded anyway, and the server salvages what it can.
+    const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
+    const damaged = !(head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3)
+
+    const label = take.plate ? studio.figureName(take.figure) : labelOf(take.paragraph)
     const form = new FormData()
     form.append('meta', JSON.stringify({
       label,
-      paragraph: paragraph.value,
-      plate: plate.value,
-      figure: plate.value ? figure.value : '',
-      from: takeFrom.value,
-      to: payload.to,
-      cues: payload.cues,
-      levels: payload.levels,
-      trace: payload.trace,
-      clips: payload.clips ?? 0,
+      paragraph: take.paragraph,
+      plate: take.plate,
+      figure: take.figure,
+      from: take.from,
+      to: take.trace[take.trace.length - 1]?.f ?? take.from,
+      cues: take.cues,
+      levels: take.levels,
+      trace: take.trace,
+      clips: take.clips,
     }))
-    form.append('file', payload.blob, 'take.webm')
+    form.append('file', blob, 'take.webm')
 
     uploading.value = true
     notice.value = `Guardando «${label}»…`
     try {
       await $fetch('/api/takes', { method: 'POST', body: form })
       await studio.refreshSession()
-      const clips = payload.clips ?? 0
-      notice.value = clips
-        ? `Toma guardada, pero el micrófono saturó ${clips} ${clips === 1 ? 'vez' : 'veces'}: baja la entrada (Ajustes del sistema › Sonido › Entrada) y repítela con R.`
-        : `Toma guardada: ${label} · ${clock(payload.duration)}. Av Pág: el siguiente · R: repetirlo`
+      notice.value = damaged
+        ? 'Esta toma salió con la cabecera dañada. La guardé igual y el servidor intentará rescatarla, pero revísala en Montar antes de seguir.'
+        : take.clips
+          ? `Toma guardada, pero el micrófono saturó ${take.clips} ${take.clips === 1 ? 'vez' : 'veces'}: baja la entrada (Ajustes del sistema › Sonido › Entrada) y repítela con R.`
+          : `Toma guardada: ${label} · ${clock(duration)}. Av Pág: el siguiente · R: repetirlo`
     } catch (e: any) {
       notice.value = `No pude guardar la toma: ${e?.message ?? e}`
     } finally {
@@ -394,8 +571,7 @@ export const useTransport = () => {
 
   /**
    * Takes are named after the paragraph they read, so the montage list can be
-   * read down like the passage itself. Naming them after the section gave
-   * seventy-nine takes eight distinct names between them.
+   * read down like the passage itself.
    */
   function labelOf(index: number) {
     const p = studio.paragraphs.value[index]
@@ -404,15 +580,12 @@ export const useTransport = () => {
     return `¶${index + 1} · ${opening}${p.text.length > 46 ? '…' : ''}`
   }
 
-  /* ---------- scroll ---------- */
+  /* ---------- what is shown ---------- */
 
-  const setSpeed = (v: number) => send('speed', v)
-  const toggleRun = () => send('run', !state.value.running)
-  const seek = (f: number) => send('seek', f)
-  const nudge = (px: number) => send('nudge', px)
   /**
-   * Show or hide the figure with its caption. Without one chosen from the
-   * list, the first the current paragraph names with its caption.
+   * Show or hide the figure with its caption, to record the caption apart.
+   * Without one chosen from the list, the first the current paragraph names
+   * with its caption.
    */
   function togglePlate() {
     if (!state.value.plate && !plate.value) {
@@ -420,21 +593,15 @@ export const useTransport = () => {
         .find(e => e.paragraph === paragraph.value && e.modo === 'pie')
       if (here) figure.value = here.figura
     }
-    send('figure', figure.value)
-    send('plate', !state.value.plate)
+    state.value.plate = !state.value.plate
+    plate.value = state.value.plate
+    if (state.value.plate) readingMode.value = true
   }
-  const putArrow = (at: number | null) => send('arrow', at)
-  /** How the presentation follows the chosen paragraph while it records (usePace.followOf), or null to hold still. */
-  const follow = (f: { from: number; to: number; pageWords: number; pauses: { at: number; length: number }[]; rate: number; threshold: number } | null) =>
-    send('follow', f && { from: f.from, to: f.to, pageWords: f.pageWords, rate: f.rate, threshold: f.threshold, pauses: f.pauses.map(p => ({ at: p.at, length: p.length })) })
-  /** The captions to read inside the chosen paragraph, for the presentation. */
-  const showCaptions = (list: { figura: string; nombre: string; pie: string; antes: string }[]) =>
-    send('captions', list.map(({ figura, nombre, pie, antes }) => ({ figura, nombre, pie, antes })))
 
-  /** Jump to a section, which is how you go back and re-read one. */
-  function goToSection(index: number) {
-    const s = studio.sections.value[index]
-    if (s) seek(s.f)
+  /** How the paragraph being recorded is followed (usePace.followOf); null holds the reading still. */
+  function setFollow(f: Follow | null) {
+    follow.value = f
+    if (state.value.phase !== 'recording' && state.value.phase !== 'paused') said.value = 0
   }
 
   const recording = computed(() => state.value.phase === 'recording')
@@ -451,13 +618,14 @@ export const useTransport = () => {
   )
 
   return {
-    state, connected, presenterProblem, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
+    state, notice, level, dbfs, uploading, countdown, paragraph, plate, figure,
+    readingMode, said, follow, setFollow, openMirror,
     nextQuote, playing, playingQuote,
     recording, paused, armed, busy, deviceLabel,
-    connect, disconnect, openPresenter, showCaptions, follow, cancelCountdown,
-    armMic, refreshDevices, toggleMute,
+    connect, disconnect,
+    armMic, releaseMic, refreshDevices, toggleMute,
     playNext, replayPrevious, playQuote, currentQuote, stopChain,
-    startTake, pauseTake, resumeTake, stopTake, discardTake,
-    setSpeed, toggleRun, seek, nudge, togglePlate, putArrow, goToSection,
+    startTake, cancelCountdown, pauseTake, resumeTake, stopTake, discardTake,
+    togglePlate,
   }
 }

@@ -17,7 +17,7 @@ const emit = defineEmits<{ select: [index: number]; record: [index: number] }>()
 const studio = useStudio()
 const transport = useTransport()
 const { paragraphs, quotes } = studio
-const { connected, armed, busy, recording, paused } = transport
+const { armed, busy, recording, paused } = transport
 
 /** Quote id keyed by the line it starts on, so a turn shows whose voice it is. */
 const quoteByLine = computed(() => {
@@ -210,9 +210,6 @@ watch(() => props.selected, async () => {
                 <b>S</b> termina la toma · <b>R</b> {{ paused ? 'sigue' : 'pausa' }}
               </span>
             </template>
-            <span v-else-if="!connected" class="text-score-dim">
-              Para grabar, abre la presentación en el panel de grabación.
-            </span>
             <span v-else-if="!armed" class="text-score-dim">
               Para grabar, abre el micrófono en el panel de grabación.
             </span>
@@ -266,7 +263,7 @@ watch(() => props.selected, async () => {
             icon="i-lucide-circle"
             class="opacity-0 group-hover:opacity-100 data-[on=true]:opacity-100 !text-[var(--color-voice-zenon)]"
             :data-on="row.paragraph.index === selected"
-            :disabled="!connected || !armed || busy || deleting"
+            :disabled="!armed || busy || deleting"
             :title="row.take ? 'volver a grabar este párrafo' : 'grabar este párrafo'"
             @click.stop="emit('record', row.paragraph.index)"
           />
@@ -306,7 +303,7 @@ watch(() => props.selected, async () => {
             </template>
             <template v-else>
               Primera mención: sigue leyendo hasta el final de la frase que la nombra y ahí
-              lee el pie (va marcado en el párrafo y en la presentación). El render la pone
+              lee el pie (va marcado en el párrafo y en el modo lectura). El render la pone
               a pantalla completa mientras lo lees, la deja
               {{ studio.reading.value?.pantalla?.segundosFigura ?? 3 }} s y vuelve con la flecha.
               O grábalo aparte con <b>L</b>.
@@ -332,7 +329,7 @@ watch(() => props.selected, async () => {
               icon="i-lucide-circle"
               class="opacity-0 group-hover:opacity-100 data-[on=true]:opacity-100 !text-[var(--color-voice-zenon)]"
               :data-on="figureChosen(fig.figura)"
-              :disabled="!connected || !armed || busy || deleting"
+              :disabled="!armed || busy || deleting"
               :title="`grabar ${fig.nombre}`"
               @click.stop="recordFigure(row.paragraph.index, fig.figura)"
             />
