@@ -143,6 +143,7 @@ al preparar. De cada lectura solo se versiona su `lectura.toml`.
 ## Para saber más
 
 - [`docs/`](docs/): una página por paso, y [`docs/manual.md`](docs/manual.md), el manual técnico con el porqué de cada decisión.
+- [`docs/agentes.md`](docs/agentes.md): conectar un agente (Claude u otro asistente con MCP) para que explique en qué vas. Opcional; revisa antes las reglas del curso.
 - [`guia/`](guia/): los videos de la guía, hechos con [HyperFrames](https://github.com/heygen-com/hyperframes) y narrados con voz sintética (ElevenLabs en los videos de cada paso, Qwen3-TTS en la guía general) a partir de un guion en Markdown; `guia/narrar.py` sirve con ambos.
 
 ## Estructura

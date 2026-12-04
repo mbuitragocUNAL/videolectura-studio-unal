@@ -19,6 +19,25 @@ import (
 )
 
 func main() {
+	// `studio mcp`: the MCP server over stdio, for agent clients that launch a
+	// program (docker exec -i estoc-studio /app/studio mcp). It relays to the
+	// studio already running, which holds the reading.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		url := os.Getenv("STUDIO_MCP_URL")
+		if url == "" {
+			addr := envOr("STUDIO_ADDR", ":8080")
+			if addr[0] == ':' {
+				addr = "127.0.0.1" + addr
+			}
+			url = "http://" + addr + "/mcp"
+		}
+		if err := api.BridgeMCP(os.Stdin, os.Stdout, url); err != nil {
+			fmt.Fprintln(os.Stderr, "studio mcp:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	cfg := api.HubConfig{}
 	var addr string
 
@@ -42,6 +61,7 @@ func main() {
 		"path to preparar/miniatura.py, which draws the YouTube thumbnail; empty for none")
 	alinear := flag.String("alinear", envOr("STUDIO_ALINEAR", "preparar/alinear.py"),
 		"path to preparar/alinear.py, which transcribes takes to time the figures; empty to estimate instead")
+	flag.StringVar(&cfg.DocsDir, "docs", envOr("STUDIO_DOCS_DIR", "docs"), "the guide (docs/*.md), offered to agents over MCP")
 	flag.Parse()
 	if *pausa > 0 {
 		cfg.Pauses = project.DefaultPauses

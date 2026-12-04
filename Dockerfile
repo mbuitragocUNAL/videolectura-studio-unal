@@ -77,6 +77,8 @@ COPY preparar/lector.py preparar/componer.py preparar/alinear.py preparar/voz.py
 # person building the image has put it there: preparar/marca/README.md).
 COPY preparar/miniatura.py /app/preparar/
 COPY preparar/marca/ /app/preparar/marca/
+# The guide, which the MCP server offers agents as resources.
+COPY docs/ /app/docs/
 
 ENV STUDIO_ADDR=:8080 \
     STUDIO_WEB_DIR=/app/web \
@@ -86,6 +88,7 @@ ENV STUDIO_ADDR=:8080 \
     STUDIO_LECTOR=/app/preparar/lector.py \
     STUDIO_ALINEAR=/app/preparar/alinear.py \
     STUDIO_MINIATURA=/app/preparar/miniatura.py \
+    STUDIO_DOCS_DIR=/app/docs \
     STUDIO_VOZ=/app/preparar/voz.py \
     STUDIO_VOCES_DIR=/estudio/voces \
     STUDIO_MUSICA_DIR=/estudio/musica \

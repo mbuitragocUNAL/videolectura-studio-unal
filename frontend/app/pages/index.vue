@@ -25,7 +25,7 @@ const scope = computed<Scope>({
 interface RenderJob { state: 'queued' | 'running' | 'done' | 'failed'; progress: number; duration?: number }
 const lastRender = ref<RenderJob | null>(null)
 /** The video on disk, and whether it is still what the takes would make. */
-const lastVideo = ref<{ existe: boolean; duracion?: number; actual?: boolean } | null>(null)
+const lastVideo = ref<{ existe: boolean; duracion?: number; actual?: boolean; cambios?: { tomas: number; preparacion: boolean }; modificado?: string } | null>(null)
 async function loadRender() {
   try {
     const jobs = await $fetch<RenderJob[]>('/api/renders')
@@ -35,6 +35,16 @@ async function loadRender() {
   } catch { /* no renders yet, or no reading: the step just says so */ }
 }
 watch(() => route.query.scope, () => void loadRender())
+// Renderizar streams its job; while one runs the line follows it, and when it
+// ends the step reloads what the video now is.
+const liveJob = useState<RenderJob | null>('render-job', () => null)
+const renderingNow = computed(() => {
+  const j = liveJob.value ?? lastRender.value
+  return j && (j.state === 'queued' || j.state === 'running') ? j.progress ?? 0 : null
+})
+watch(() => liveJob.value?.state, (now, was) => {
+  if ((now === 'done' || now === 'failed') && now !== was) void loadRender()
+})
 // A cut in Montar can leave the video behind: the step says so.
 watchDebounced(() => JSON.stringify(studio.takes.value.map(t => [t.id, t.cuts, t.cues, t.elegida])),
   () => void loadRender(), { debounce: 1500 })
@@ -240,6 +250,14 @@ function onKey(e: KeyboardEvent) {
         <ThemeMenu />
       </div>
     </header>
+
+    <!-- What to do next, from the same signals the steps show. Hidden while
+         a take is being recorded: it would only be noise then. -->
+    <NextStep
+      v-if="!recording && !paused && countdown === null && !transport.readingMode.value"
+      :video="lastVideo"
+      :rendering="renderingNow"
+    />
 
     <!-- The page you read from: the chosen paragraph full screen (F). -->
     <ReadingView

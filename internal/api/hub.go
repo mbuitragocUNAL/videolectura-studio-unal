@@ -51,6 +51,7 @@ type HubConfig struct {
 	Lector      string // path to preparar/lector.py
 	Voz         string // path to preparar/voz.py, which makes the quotes' voices
 	VocesDir    string // designed voices, local voices and the ElevenLabs key
+	DocsDir     string // the guide (docs/*.md), which the MCP server offers as resources
 }
 
 // NewHub opens the initial reading.
@@ -147,6 +148,8 @@ func (h *Hub) Routes() http.Handler {
 	mux.HandleFunc("GET /api/libros/{name}/archivo", h.bookFile)
 	h.voiceRoutes(mux)
 	h.musicRoutes(mux)
+	// Agents: the reading and its next step, over MCP (mcp.go).
+	mux.HandleFunc("/mcp", h.serveMCP)
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.mu.RLock()
 		next := h.handler

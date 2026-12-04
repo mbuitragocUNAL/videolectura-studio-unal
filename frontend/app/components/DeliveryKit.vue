@@ -123,6 +123,8 @@ async function save() {
   try {
     const r = await $fetch<{ texto: string }>('/api/entrega/descripcion', { method: 'PUT', body: { texto: text.value } })
     saved.value = r.texto
+    // «¿Qué sigo?» reads the same text.
+    useState<string | null | undefined>('descripcion-guardada').value = r.texto
   } finally { saving.value = false }
 }
 const confirmingRedraft = ref(false)

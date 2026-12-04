@@ -46,6 +46,9 @@ interface Video {
 }
 
 const job = ref<Job | null>(null)
+// Shared with the header, so «¿Qué sigo?» and the step follow the render live.
+const sharedJob = useState<Job | null>('render-job', () => null)
+watch(job, (j) => { sharedJob.value = j }, { deep: true })
 const starting = ref(false)
 let stream: EventSource | null = null
 

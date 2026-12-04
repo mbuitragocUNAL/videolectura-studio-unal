@@ -280,3 +280,86 @@ func (a Alignment) Timer(text []rune) func(offset int) (float64, bool) {
 		return max(gapFrom, gapTo-0.12), true
 	}
 }
+
+// Fold and Alike are fold and alike for callers outside the package: the
+// server's skip detector compares words the way the match does.
+func Fold(s string) string   { return fold(s) }
+func Alike(a, b string) bool { return alike(a, b) }
+
+// Skip is a stretch of the text with nothing said where it belongs.
+type Skip struct {
+	At    float64 // seconds into the take where it would have been said
+	Text  string
+	Words int
+}
+
+// Skips are the stretches of the text a reader really left out, as Montar
+// judges them (frontend useTranscripts.findSkips): five words or more, fewer
+// than half as many unmatched words where they belong (more is Whisper
+// mishearing), not said elsewhere in the take, and with no time to have said
+// them (Whisper often hears nothing in a take's first seconds).
+func Skips(words []Heard, missing []Unheard, duration float64) []Skip {
+	var extras []string
+	for _, w := range words {
+		if w.From < 0 {
+			for _, t := range tokens([]rune(w.Text)) {
+				extras = append(extras, t.norm)
+			}
+		}
+	}
+	var out []Skip
+	for _, m := range missing {
+		var toks []string
+		for _, t := range tokens([]rune(m.Text)) {
+			toks = append(toks, t.norm)
+		}
+		if len(toks) < 5 {
+			continue
+		}
+		elsewhere := 0
+		for _, x := range toks {
+			for _, e := range extras {
+				if alike(x, e) {
+					elsewhere++
+					break
+				}
+			}
+		}
+		if float64(elsewhere) >= float64(len(toks))*0.6 {
+			continue
+		}
+		before, after := -1, len(words)
+		for i, w := range words {
+			if w.From < 0 {
+				continue
+			}
+			if w.To <= m.From {
+				before = i
+			} else if w.From >= m.To && after == len(words) {
+				after = i
+			}
+		}
+		between := 0
+		for _, w := range words[before+1 : after] {
+			if w.From < 0 {
+				between++
+			}
+		}
+		if float64(between) >= float64(len(toks))*0.5 {
+			continue
+		}
+		gapFrom := 0.0
+		if before >= 0 {
+			gapFrom = words[before].End
+		}
+		gapTo := duration
+		if after < len(words) {
+			gapTo = words[after].Start
+		}
+		if gapTo-gapFrom >= float64(len(toks))*0.2 {
+			continue
+		}
+		out = append(out, Skip{At: gapFrom, Text: strings.TrimSpace(m.Text), Words: len(toks)})
+	}
+	return out
+}

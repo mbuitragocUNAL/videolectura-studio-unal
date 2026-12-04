@@ -82,3 +82,28 @@ func TestMatchMarksRepeatsAndGaps(t *testing.T) {
 		t.Errorf("missing = %+v, want one stretch «cuatro enlaces con sus»", missing)
 	}
 }
+
+// The same three cases Montar's detector is tested on (frontend/test/useTranscripts.test.ts).
+func TestSkips(t *testing.T) {
+	text := []rune("uno dos tres cuatro cinco seis siete ocho")
+	gap := []Unheard{{From: 8, To: 33, Text: "tres cuatro cinco seis siete"}}
+	w := func(s string, a float64, from, to int) Heard {
+		return Heard{Text: s, Start: a, End: a + 0.3, From: from, To: to}
+	}
+	_ = text
+
+	// Said straight on: a skip.
+	got := Skips([]Heard{w("uno", 0, 0, 3), w("dos", 0.4, 4, 7), w("ocho", 0.8, 34, 38)}, gap, 1.2)
+	if len(got) != 1 || got[0].Words != 5 {
+		t.Fatalf("want one skip of 5 words, got %+v", got)
+	}
+	// Misheard word for word: not a skip.
+	if got := Skips([]Heard{w("uno", 0, 0, 3), w("dos", 0.4, 4, 7), w("tras", 0.8, -1, -1),
+		w("cuarto", 1.2, -1, -1), w("brinco", 1.6, -1, -1), w("ocho", 2.0, 34, 38)}, gap, 2.4); len(got) != 0 {
+		t.Errorf("mishearing is not skipping: %+v", got)
+	}
+	// Time enough to have said it (Whisper missed the opening): not a skip.
+	if got := Skips([]Heard{w("uno", 0, 0, 3), w("dos", 0.4, 4, 7), w("ocho", 3.5, 34, 38)}, gap, 4); len(got) != 0 {
+		t.Errorf("three seconds of voice where the words belong is not a skip: %+v", got)
+	}
+}

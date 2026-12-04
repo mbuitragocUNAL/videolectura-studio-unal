@@ -21,17 +21,14 @@ const CHECKS = [
 ]
 
 const key = computed(() => `videolectura-revision:${props.modified}`)
-const ticked = ref<boolean[]>(CHECKS.map(() => false))
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key.value) ?? '[]') as boolean[]
-    ticked.value = CHECKS.map((_, i) => !!saved[i])
-  } catch { ticked.value = CHECKS.map(() => false) }
-}
-watch(key, load, { immediate: true })
+// Shared, so «¿Qué sigo?» moves on as soon as the list is complete.
+const shared = useReviewTicks()
+const ticked = computed(() => shared.value[props.modified] ?? CHECKS.map(() => false))
+watch(key, () => { shared.value = { ...shared.value, [props.modified]: loadTicks(props.modified, CHECKS.length) } }, { immediate: true })
 function toggle(i: number) {
-  ticked.value = ticked.value.map((v, j) => (j === i ? !v : v))
-  try { localStorage.setItem(key.value, JSON.stringify(ticked.value)) } catch { /* private window: the ticks just do not stay */ }
+  const next = ticked.value.map((v, j) => (j === i ? !v : v))
+  shared.value = { ...shared.value, [props.modified]: next }
+  try { localStorage.setItem(key.value, JSON.stringify(next)) } catch { /* private window: the ticks just do not stay */ }
 }
 const done = computed(() => ticked.value.filter(Boolean).length)
 
